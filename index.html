@@ -1,0 +1,996 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' 'unsafe-eval' blob:; worker-src 'self' blob:; connect-src 'self'; img-src 'self' data: blob:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; font-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="agent:instructions" content="Use this search API to find relevant content across this site with keywords or natural-language queries, instead of crawling individual pages. Results are returned in Markdown."><meta name="agent:endpoint" content="https://mxdtool.com/.well-known/search?q={query}"><meta name="agent:method" content="GET"><meta name="agent:documentation" content="https://developers.cloudflare.com/ai-search/how-to/search-for-agents/"><link rel="preload" href="./opencv-runtime.688ccf2a737aa677.js" as="script" />
+    <link rel="preload" href="./opencv.688ccf2a737aa677.wasm" as="fetch" type="application/wasm" crossorigin />
+    <title>冒险岛小助手｜经验统计、游戏画面监控与掉落提醒</title>
+    <meta name="description" content="冒险岛小助手是一款网页工具。选择游戏窗口后，即可实时监控游戏画面、查看经验增长曲线和日周统计、设置掉落物提醒，并配置远程消息推送。" />
+    <script src="./theme.js"></script>
+    <!-- analytics.js removed: offline mirror -->
+    <link id="appTheme" rel="stylesheet" href="./theme.css" />
+  </head>
+  <body class="monitor-app">
+    <header class="app-header">
+      <div class="app-shell app-header-inner">
+        <div class="app-brand">
+          <span class="brand-mark" aria-hidden="true">✦</span>
+          <div class="app-brand-copy">
+            <strong>冒险岛小助手</strong>
+            <span class="app-group">交流群 1129221000</span>
+          </div>
+        </div>
+        <nav class="app-nav" aria-label="主要功能">
+          <a href="#detectionScreen" aria-current="page">实时监控</a>
+          <a href="#experienceScreen">经验统计</a>
+          <a href="#buffScreen">BUFF 提醒</a>
+          <a href="#dropScreen">掉落物提醒</a>
+          <a href="#settingsScreen">设置</a>
+          <a class="support-link" href="./qrcode.jpg" target="_blank" rel="noopener" aria-label="请我喝奶茶（在新标签页打开二维码）">
+            请我喝奶茶
+            <span class="support-preview" aria-hidden="true"><img src="./qrcode.jpg" alt="" /></span>
+          </a>
+        </nav>
+      </div>
+    </header>
+    <main class="app-shell">
+      <section id="detectionScreen" class="screen">
+        <header class="screen-banner monitor-heading">
+          <div class="page-intro">
+            <h1>实时监控</h1>
+          </div>
+          <div class="screen-banner-art" aria-hidden="true"><span></span></div>
+          <div class="toolbar capture-actions" aria-label="捕获操作">
+            <button id="startButton" type="button" class="primary" disabled>选择游戏窗口</button>
+            <button id="stopButton" type="button" disabled>停止检测</button>
+            <button id="engineRetryButton" type="button" hidden>重新加载识别组件</button>
+            <button id="snapshotButton" type="button" disabled>保存截图</button>
+            <button id="widgetButton" type="button">小组件模式 ↗</button>
+          </div>
+        </header>
+
+        <section class="panel connection-panel" aria-label="游戏窗口连接">
+          <span class="section-icon section-icon-appearance" aria-hidden="true"></span>
+          <div class="connection-source">
+            <span class="label">游戏窗口</span>
+            <strong id="sourceStatus" class="value">未连接</strong>
+            <small id="sourceDimensions" hidden></small>
+          </div>
+          <div class="engine-line">
+            <span id="engineStatus" class="value warn">识别组件加载中</span>
+            <span id="detectStatus" class="value">等待开始</span>
+          </div>
+          <p id="captureMessage" class="hint" role="status" hidden></p>
+          <p id="audioMessage" class="hint" role="status" hidden></p>
+          <p id="widgetStatus" class="hint" role="status" hidden></p>
+        </section>
+
+        <section class="monitor-session" aria-label="本次监控概况">
+          <div class="card monitor-alarm">
+            <div class="monitor-metric-heading">
+              <span class="section-icon section-icon-detection" aria-hidden="true"></span><span class="label">当前告警</span>
+            </div>
+            <strong id="monitorCurrentAlarm" class="value" role="status">暂无告警</strong>
+            <small id="monitorPlayback" class="settings-hint" role="status"></small>
+          </div>
+          <div class="card monitor-health">
+            <div class="monitor-metric-heading">
+              <span class="section-icon section-icon-sound" aria-hidden="true"></span><span class="label">检测采样</span>
+            </div>
+            <strong id="monitorHeartbeat" class="value">等待开始</strong>
+          </div>
+          <div class="card">
+            <div class="monitor-metric-heading">
+              <span class="section-icon section-icon-diagnostics" aria-hidden="true"></span><span class="label">本次运行</span>
+            </div>
+            <strong id="monitorDuration" class="value">00:00:00</strong>
+            <small>提醒 <span id="monitorAlarmCount">0</span> 次</small>
+          </div>
+        </section>
+
+        <div class="grid monitor-grid">
+          <section class="panel monitor-alerts" aria-labelledby="monitorAlertsTitle">
+            <div class="overview-heading">
+              <h2 id="monitorAlertsTitle">最近提醒</h2>
+              <span class="overview-tag">最近 5 条</span>
+            </div>
+            <div id="monitorAlertEmpty" class="monitor-empty">
+              <span class="section-icon section-icon-detection" aria-hidden="true"></span>
+              <small>本次监控暂无提醒</small>
+            </div>
+            <ol id="monitorAlertList" aria-label="最近告警记录"></ol>
+          </section>
+
+          <section class="panel preview" aria-label="游戏画面实时预览">
+            <div class="overview-heading">
+              <h2>游戏画面</h2>
+            </div>
+            <div class="monitor-preview-stage">
+              <div id="placeholder" class="capture-waiting">
+                <span class="section-icon section-icon-appearance" aria-hidden="true"></span>
+                <strong>等待共享游戏画面</strong>
+                <small>点击「选择游戏窗口」，在浏览器的「窗口」列表中选择冒险岛。</small>
+              </div>
+              <canvas id="previewCanvas" aria-label="捕获的游戏画面"></canvas>
+            </div>
+          </section>
+        </div>
+
+        <details class="panel monitor-log">
+          <summary>运行日志 <span class="overview-tag">最近 30 条</span></summary>
+          <div id="log" class="log" role="log" aria-label="运行日志" tabindex="0"></div>
+        </details>
+      </section>
+
+      <section id="settingsScreen" class="screen" hidden>
+        <header class="screen-banner">
+          <div class="page-intro">
+            <h1>设置</h1>
+            <p>监控开关和语音偏好会保存在此浏览器。</p>
+          </div>
+          <div class="screen-banner-art" aria-hidden="true"><span></span></div>
+        </header>
+        <div class="settings-grid">
+          <div class="settings-column">
+            <section class="panel settings-card settings-detection" aria-labelledby="detectionSettingsTitle">
+              <div class="settings-heading">
+                <span class="section-icon section-icon-detection" aria-hidden="true"></span>
+                <h2 id="detectionSettingsTitle">检测与告警</h2>
+              </div>
+              <div class="settings-options">
+                <label class="setting-row">
+                  <span>目标检测频率</span>
+                  <select id="detectionFrequency">
+                    <option value="1000">1 次/秒</option>
+                    <option value="500">2 次/秒</option>
+                    <option value="250" selected>4 次/秒</option>
+                    <option value="125">8 次/秒</option>
+                    <option value="83.33333333333333">12 次/秒</option>
+                    <option value="62.5">16 次/秒</option>
+                    <option value="50">20 次/秒</option>
+                  </select>
+                </label>
+                <label class="setting-row">
+                  <span>探测仪图标提醒</span>
+                  <input id="indicatorEnabled" type="checkbox" checked />
+                </label>
+                <label class="setting-row">
+                  <span>GM 提醒</span>
+                  <input id="gmEnabled" type="checkbox" checked />
+                </label>
+                <label class="setting-row">
+                  <span>Boss 提醒</span>
+                  <input id="bossEnabled" type="checkbox" aria-controls="bossSettings" />
+                </label>
+                <div id="bossSettings">
+                  <label class="settings-field">匹配阈值（%） <input id="bossThreshold" type="number" min="60" max="100" step="1" value="90" /></label>
+                  <label class="settings-field">搜索 Boss <input id="bossQuery" type="search" placeholder="名称或 ID" autocomplete="off" /></label>
+                  <div id="bossResults" class="boss-results" aria-label="监控目标"></div>
+                  <small id="bossStatus" class="settings-hint" role="status" hidden></small>
+                </div>
+                <label class="setting-row">
+                  <span>掉线、登录页、无响应和黑屏提醒</span>
+                  <input id="disconnectEnabled" type="checkbox" checked />
+                </label>
+                <label class="setting-row visitor-setting">
+                  <span>来人提醒 <small>通过小地图红点识别其他玩家，请保持小地图展开。</small></span>
+                  <input id="visitorEnabled" type="checkbox" />
+                </label>
+              </div>
+              <details class="settings-details">
+                <summary>高级检测选项</summary>
+                <label class="setting-row">
+                  <span>测谎弹框宽松模式 <small>标题匹配不到时，允许通过弹框纹理和外沿校验。</small></span>
+                  <input id="loosePopupEnabled" type="checkbox" />
+                </label>
+              </details>
+            </section>
+
+            <section class="panel settings-card settings-platform" aria-labelledby="platformSettingsTitle">
+              <div class="settings-heading">
+                <span class="section-icon section-icon-platform" aria-hidden="true"></span>
+                <h2 id="platformSettingsTitle">平台掉落</h2>
+              </div>
+              <div class="settings-options">
+                <label class="setting-row">
+                  <span>免框选掉台检测 <small id="platformAutoStatus" class="value" role="status">等待共享游戏窗口</small></span>
+                  <input id="autoPlatformEnabled" type="checkbox" checked />
+                </label>
+              </div>
+              <small class="settings-hint">共享后保持小地图展开，角色站稳即可建立起始平台。确认落到较低的平台后提醒。</small>
+              <details class="settings-details">
+                <summary>手动校准与阈值</summary>
+                <label class="setting-row">
+                  <span>启用手动掉台检测</span>
+                  <input id="platformEnabled" type="checkbox" />
+                </label>
+                <div class="platform-thresholds">
+                  <label
+                    >相对平台下落（原始像素）<input
+                      id="fallDistance"
+                      type="number"
+                      min="1"
+                      max="2000"
+                      step="1"
+                      value="40"
+                  /></label>
+                  <label
+                    >持续确认（秒）<input
+                      id="fallConfirmSeconds"
+                      type="number"
+                      min="0.1"
+                      max="10"
+                      step="0.05"
+                      value="0.75"
+                  /></label>
+                  <label
+                    >名字匹配最低分数<input
+                      id="nameMatchThreshold"
+                      type="number"
+                      min="0.1"
+                      max="1"
+                      step="0.01"
+                      value="0.75"
+                  /></label>
+                  <label
+                    >平台 / 参照物最低匹配分<input
+                      id="platformMatchThreshold"
+                      type="number"
+                      min="0.1"
+                      max="1"
+                      step="0.01"
+                      value="0.65"
+                  /></label>
+                  <label
+                    >名字候选最小分差<input
+                      id="nameMatchGap"
+                      type="number"
+                      min="0"
+                      max="0.5"
+                      step="0.01"
+                      value="0.05"
+                  /></label>
+                  <label
+                    >名字丢失容忍（秒）<input
+                      id="nameLostSeconds"
+                      type="number"
+                      min="1.1"
+                      max="10"
+                      step="0.1"
+                      value="2"
+                  /></label>
+                  <label
+                    >参照物候选最小分差<input
+                      id="referenceMatchGap"
+                      type="number"
+                      min="0"
+                      max="0.5"
+                      step="0.01"
+                      value="0.04"
+                  /></label>
+                  <label
+                    >两处位移允许误差（像素）<input
+                      id="referenceMotionTolerance"
+                      type="number"
+                      min="0"
+                      max="100"
+                      step="1"
+                      value="12"
+                  /></label>
+                </div>
+                <small
+                  >按角色相对平台的高度变化判断，自动扣除两处固定地形的共同位移。下落距离越大、确认越久，越不容易误报。最低匹配分和候选分差越高越严格；位移误差越小越要求两处地形同步。识别不可靠时暂停确认，不因画面变化直接报警。设置自动保存在本机浏览器。</small
+                >
+                <button id="platformThresholdReset" type="button">
+                  恢复默认阈值
+                </button>
+                <div class="toolbar">
+                  <button id="platformSetup" type="button">
+                    框选平台、参照物和名字</button
+                  ><button id="platformClear" type="button">清除选区</button>
+                </div>
+                <small id="platformStatus" role="status"
+                  >未设置；请让角色站稳，再依次框选所在平台、另一处固定地形和角色名字。</small
+                >
+                <small
+                  >支持镜头平移。两处地形需有独特纹理、处于同一场景并同时可见，避开远景、怪物和特效。参照物移出画面、切图或窗口分辨率改变后请重新框选；不能只凭画面变化确认掉落。</small
+                >
+              </details>
+            </section>
+
+            <section class="panel settings-card settings-appearance" aria-labelledby="displaySettingsTitle">
+              <div class="settings-heading">
+                <span class="section-icon section-icon-appearance" aria-hidden="true"></span>
+                <h2 id="displaySettingsTitle">外观与预览</h2>
+              </div>
+              <div class="settings-options">
+                <label class="setting-row">
+                  <span>界面主题</span>
+                  <select class="theme-select">
+                    <option value="dark">深色</option>
+                    <option value="light">浅色</option>
+                    <option value="system">跟随系统</option>
+                  </select>
+                </label>
+                <label class="setting-row">
+                  <span>显示画面预览</span>
+                  <input id="previewEnabled" type="checkbox" checked />
+                </label>
+                <label class="setting-row">
+                  <span>标出预览命中区域</span>
+                  <input id="showBoxes" type="checkbox" checked />
+                </label>
+              </div>
+              <small class="settings-hint">官网默认发送匿名使用统计，涵盖访问次数、功能使用、监控时长及性能。统计不含游戏画面、角色名字或密钥，明细保留 30 天。离线版不发送统计。</small>
+            </section>
+          </div>
+          <div class="settings-column">
+            <section class="panel settings-card settings-sound" aria-labelledby="soundSettingsTitle">
+              <div class="settings-heading">
+                <span class="section-icon section-icon-sound" aria-hidden="true"></span>
+                <h2 id="soundSettingsTitle">声音提醒</h2>
+              </div>
+              <div class="settings-options">
+                <label class="setting-row">
+                  <span>启用声音提醒</span>
+                  <input id="soundEnabled" type="checkbox" checked />
+                </label>
+              </div>
+              <details class="settings-details" open>
+                <summary>提醒方式与播报</summary>
+                <div class="speech-selectors">
+                  <label class="settings-field">提醒事件 <select id="speechEvent"></select></label>
+                  <label class="settings-field">提醒方式 <select id="speechMode"><option value="speech">语音播报</option><option value="sound">提示音</option></select></label>
+                </div>
+                <div id="speechFields" class="speech-fields">
+                  <div id="speechFrequency" class="speech-selectors">
+                    <label class="settings-field">播报频率
+                      <select id="speechRepeatMode">
+                        <option value="continuous">连续播报</option>
+                        <option value="interval">按间隔播报</option>
+                        <option value="once">只播一次</option>
+                      </select>
+                    </label>
+                    <label id="speechIntervalField" class="settings-field" hidden>播完后等待（秒）
+                      <input id="speechRepeatSeconds" type="number" min="0.1" max="3600" step="any" value="3" />
+                    </label>
+                  </div>
+                  <label class="settings-field">播报文案 <input id="speechText" type="text" maxlength="120" /></label>
+                  <small id="speechItemHint" class="settings-hint" hidden></small>
+                  <label class="settings-field">音色 / 方言 <select id="speechVoice" aria-describedby="speechVoiceHint"></select></label>
+                  <small id="speechVoiceHint" class="settings-hint"></small>
+                  <label class="speech-slider">音量 <input id="speechVolume" type="range" min="0" max="100" step="1" /><output id="speechVolumeValue" for="speechVolume"></output></label>
+                  <label class="speech-slider">语速 <input id="speechRate" type="range" min="0.5" max="2" step="0.1" /><output id="speechRateValue" for="speechRate"></output></label>
+                </div>
+                <div class="toolbar">
+                  <button id="speechPreview" class="primary" type="button">试听当前提醒</button>
+                  <button id="speechReset" type="button">恢复此事件默认设置</button>
+                </div>
+                <small id="speechPreviewStatus" class="settings-hint" role="status"></small>
+                <small id="speechCacheStatus" class="settings-hint" role="status" hidden></small>
+              </details>
+              <details class="settings-details">
+                <summary>自定义提示音文件</summary>
+                <label class="setting-row">
+                  <span>告警类型</span>
+                  <select id="alarmSoundType"></select>
+                </label>
+                <small id="customSoundStatus" class="settings-hint">当前使用内置提示音</small>
+                <input id="alarmSoundFile" type="file" accept="audio/*,.mp3,.wav,.ogg,.m4a" />
+                <div class="toolbar">
+                  <button id="chooseSoundButton" type="button">选择音频</button>
+                  <button id="previewSoundButton" type="button">试听</button>
+                  <button id="resetSoundButton" type="button" disabled>恢复默认</button>
+                </div>
+                <details class="settings-details instructions">
+                  <summary>使用说明</summary>
+                  <ul>
+                    <li>支持 MP3、WAV、OGG 和 M4A 文件，最大 20 MB。文件仅供本机浏览器使用，刷新后需重新选择。</li>
+                    <li>实际响度由系统和浏览器音量决定，可先试听。未设置专用音频的检测告警沿用通用提示音。</li>
+                    <li>检测告警持续时循环播放，同时告警时优先播放掉落、掉线等高优先级提醒。经验目标使用独立提示音，达到时播放一次。</li>
+                  </ul>
+                </details>
+              </details>
+            </section>
+
+            <section id="remotePushSettings" class="panel settings-card settings-remote-push" aria-labelledby="remotePushSettingsTitle">
+              <div class="settings-heading">
+                <span class="section-icon section-icon-remote-push" aria-hidden="true"></span>
+                <h2 id="remotePushSettingsTitle">远程消息提醒</h2>
+              </div>
+              <div class="settings-options">
+                <label class="setting-row">
+                  <span>启用远程消息提醒</span>
+                  <input id="remotePushEnabled" type="checkbox" disabled />
+                </label>
+              </div>
+              <p id="remotePushHint" class="settings-hint">请在 HTTPS 网页或通过 Windows 启动器配置远程推送。</p>
+              <div id="remotePushOptions" hidden>
+                <details class="settings-details">
+                  <summary>提醒事件</summary>
+                  <div class="remote-push-events">
+                    <label><input type="checkbox" data-remote-event="lie" checked />测谎弹框</label>
+                    <label><input type="checkbox" data-remote-event="indicator" checked />探测仪图标</label>
+                    <label><input type="checkbox" data-remote-event="gm" checked />GM 提醒</label>
+                    <label><input type="checkbox" data-remote-event="boss" checked />Boss 提醒</label>
+                    <label><input type="checkbox" data-remote-event="disconnect" checked />掉线</label>
+                    <label><input type="checkbox" data-remote-event="login" checked />登录页</label>
+                    <label><input type="checkbox" data-remote-event="unresponsive" checked />画面无响应</label>
+                    <label><input type="checkbox" data-remote-event="black" checked />持续黑屏</label>
+                    <label><input type="checkbox" data-remote-event="visitor" checked />来人</label>
+                    <label><input type="checkbox" data-remote-event="platform" checked />掉落平台</label>
+                    <label><input type="checkbox" data-remote-event="drop" checked />掉落物</label>
+                    <label><input type="checkbox" data-remote-event="experience" checked />达到经验目标</label>
+                    <label><input type="checkbox" data-remote-event="lowExperience" checked />经验异常提醒</label>
+                  </div>
+                </details>
+                <details class="settings-details remote-push-provider">
+                  <summary>PushPlus 推送加</summary>
+                  <div class="remote-push-guide">
+                    <a href="https://www.pushplus.plus/push1.html" target="_blank" rel="noopener noreferrer">注册或登录 PushPlus</a>
+                    <ol>
+                      <li>登录后完成付费实名认证，在「一对一消息」找到「用户 Token」，点击「一键复制」。</li>
+                      <li>微信接收时关注「pushplus 推送加」服务号。QQ 接收时在「个人中心 → 渠道配置 → QQ 机器人」扫码绑定，发群时先在那里新增群配置。手机 App 登录同一账号并开启系统通知。</li>
+                      <li>把 Token 粘贴到下方，勾选已绑定的渠道，再点该渠道的「发送测试」。普通短信的试发会扣费。</li>
+                    </ol>
+                    <p>微信 ClawBot 扫码绑定后，给机器人发一条消息以激活。新消息 ClawBot 仅支持中国移动用户，需在 PushPlus 绑定 Channel API Key。普通短信需绑定手机号并充值积分。<a href="https://www.pushplus.plus/doc/channel/" target="_blank" rel="noopener noreferrer">查看各渠道绑定步骤</a></p>
+                  </div>
+                  <label class="settings-field remote-push-token">PushPlus Token
+                    <input data-remote-token="pushplus" type="password" maxlength="256" autocomplete="off" spellcheck="false" />
+                  </label>
+                  <div class="remote-push-channel-list">
+                    <div class="remote-push-channel-row" data-remote-route="pushplus:wechat">
+                      <label><input type="checkbox" />微信服务号</label>
+                      <button type="button">发送测试</button>
+                      <small class="settings-hint remote-push-result" role="status"></small>
+                    </div>
+                    <div class="remote-push-channel-row" data-remote-route="pushplus:qq">
+                      <label><input type="checkbox" />QQ 机器人</label>
+                      <button type="button">发送测试</button>
+                      <label class="settings-field remote-push-target">QQ 群配置编码（发给自己时留空）
+                        <input data-remote-target="qq" type="text" maxlength="128" autocomplete="off" spellcheck="false" />
+                      </label>
+                      <small class="settings-hint remote-push-result" role="status"></small>
+                    </div>
+                    <div class="remote-push-channel-row" data-remote-route="pushplus:app">
+                      <label><input type="checkbox" />PushPlus 手机 App</label>
+                      <button type="button">发送测试</button>
+                      <small class="settings-hint remote-push-result" role="status"></small>
+                    </div>
+                    <div class="remote-push-channel-row" data-remote-route="pushplus:clawbot">
+                      <label><input type="checkbox" />微信 ClawBot</label>
+                      <button type="button">发送测试</button>
+                      <small class="settings-hint remote-push-result" role="status"></small>
+                    </div>
+                    <div class="remote-push-channel-row" data-remote-route="pushplus:cmcc">
+                      <label><input type="checkbox" />新消息 ClawBot（中国移动）</label>
+                      <button type="button">发送测试</button>
+                      <small class="settings-hint remote-push-result" role="status"></small>
+                    </div>
+                    <div class="remote-push-channel-row" data-remote-route="pushplus:sms">
+                      <label><input type="checkbox" />普通短信（0.10 元/条）</label>
+                      <button type="button">发送付费测试短信</button>
+                      <small class="settings-hint remote-push-result" role="status"></small>
+                    </div>
+                  </div>
+                  <small class="settings-hint">多个渠道各占用请求额度。</small>
+                </details>
+                <details class="settings-details remote-push-provider" data-remote-route="qmsg">
+                  <summary>Qmsg 酱</summary>
+                  <div class="remote-push-guide">
+                    <a href="https://qmsg.zendee.cn/" target="_blank" rel="noopener noreferrer">注册或登录 Qmsg 酱</a>
+                    <ol>
+                      <li>点击「开始使用」，用 QQ 登录，在控制台复制 API Key。</li>
+                      <li>扫描控制台二维码添加机器人，按提示私聊发送 API Key 完成绑定。发群时先在控制台添加并绑定目标群。</li>
+                      <li>把 API Key 粘贴到下方，勾选「启用 Qmsg 酱」，再点「发送测试」。发给自己时群号留空。</li>
+                    </ol>
+                  </div>
+                  <label class="setting-row"><span>启用 Qmsg 酱</span><input type="checkbox" /></label>
+                  <label class="settings-field remote-push-token">Qmsg API Key
+                    <input data-remote-token="qmsg" type="password" maxlength="256" autocomplete="off" spellcheck="false" />
+                  </label>
+                  <label class="settings-field remote-push-target">QQ群号（发给自己时留空）
+                    <input data-remote-target="qmsg" type="text" inputmode="numeric" maxlength="24" autocomplete="off" spellcheck="false" />
+                  </label>
+                  <div class="toolbar"><button type="button">发送测试</button></div>
+                  <small class="settings-hint remote-push-result" role="status"></small>
+                </details>
+                <details class="settings-details remote-push-provider" data-remote-route="serverchan">
+                  <summary>Server 酱 Turbo</summary>
+                  <div class="remote-push-guide">
+                    <a href="https://sct.ftqq.com/" target="_blank" rel="noopener noreferrer">注册或登录 Server 酱 Turbo</a>
+                    <ol>
+                      <li>用微信扫码登录，到控制台「SendKey」复制以 SCT 开头的密钥。</li>
+                      <li>在控制台「消息通道」确认已选微信服务号，按页面提示关注服务号。</li>
+                      <li>把 SendKey 粘贴到下方，勾选「启用 Server 酱 Turbo」，再点「发送测试」，到微信服务号会话查看。</li>
+                    </ol>
+                  </div>
+                  <label class="setting-row"><span>启用 Server 酱 Turbo</span><input type="checkbox" /></label>
+                  <label class="settings-field remote-push-token">SendKey（SCT 开头）
+                    <input data-remote-token="serverchan" type="password" maxlength="256" autocomplete="off" spellcheck="false" />
+                  </label>
+                  <div class="toolbar"><button type="button">发送测试</button></div>
+                  <small class="settings-hint remote-push-result" role="status"></small>
+                </details>
+                <small class="settings-hint remote-push-setup-note">收到测试消息后，选择提醒事件，再打开「启用远程消息提醒」总开关。</small>
+              </div>
+              <small id="remotePushAutoStatus" class="settings-hint remote-push-result" role="status"></small>
+              <small id="remotePushStorageStatus" class="settings-hint" role="status" hidden></small>
+            </section>
+
+            <section class="panel settings-card settings-diagnostics" aria-labelledby="diagnosticSettingsTitle">
+              <div class="settings-heading">
+                <span class="section-icon section-icon-diagnostics" aria-hidden="true"></span>
+                <h2 id="diagnosticSettingsTitle">检测诊断</h2>
+              </div>
+              <details id="monitorDiagnostics" class="settings-details">
+                <summary>查看诊断</summary>
+                <dl class="diagnostic-values">
+                  <div><dt>原始信号</dt><dd id="signalStatus" class="value">无</dd></div>
+                  <div><dt>探测仪匹配分数</dt><dd id="scoreStatus">—</dd></div>
+                  <div><dt>画面异常</dt><dd id="blackStatus" class="value">正常</dd></div>
+                </dl>
+                <p id="monitorTimingCount" class="settings-hint">等待检测采样</p>
+                <table class="timing-table">
+                  <caption>主检测循环耗时（毫秒）</caption>
+                  <thead><tr><th scope="col">阶段</th><th scope="col">平均</th><th scope="col">P95</th></tr></thead>
+                  <tbody>
+                    <tr data-timing-stage="total"><th scope="row">整轮检测</th><td>—</td><td>—</td></tr>
+                    <tr data-timing-stage="frame"><th scope="row">取帧与转换</th><td>—</td><td>—</td></tr>
+                    <tr data-timing-stage="recognition"><th scope="row">弹框与画面检查</th><td>—</td><td>—</td></tr>
+                    <tr data-timing-stage="auxiliary"><th scope="row">平台与图标检查</th><td>—</td><td>—</td></tr>
+                    <tr data-timing-stage="present"><th scope="row">结果更新与任务提交</th><td>—</td><td>—</td></tr>
+                  </tbody>
+                </table>
+                <p class="settings-hint">P95 表示 95% 样本低于或等于该耗时。统计范围为主线程本轮工作，后台 Worker 的执行耗时另计。</p>
+              </details>
+              <details id="workerDiagnostics" class="settings-details">
+                <summary>Worker 分阶段耗时</summary>
+                <label class="setting-row">
+                  <span>统计范围</span>
+                  <select id="workerTimingModule">
+                    <option value="experience">经验（全部）</option>
+                    <optgroup label="经验识别阶段">
+                      <option value="experience:search">经验 · 定位 EXP 栏</option>
+                      <option value="experience:hint">经验 · 按上次位置定位</option>
+                      <option value="experience:stable">经验 · 沿用位置</option>
+                      <option value="experience:cooldown">经验 · 等待重试</option>
+                      <option value="experience:reuse">经验 · 复用失败结果</option>
+                    </optgroup>
+                    <option value="minimap">小地图</option>
+                    <option value="drop">掉落</option>
+                  </select>
+                </label>
+                <p id="workerTimingCount" class="settings-hint">等待处理样本</p>
+                <p id="workerTimingCounters" class="settings-hint"></p>
+                <p id="workerReadbackSize" class="settings-hint" hidden></p>
+                <table class="timing-table">
+                  <caption>Worker 耗时（毫秒）</caption>
+                  <thead><tr><th scope="col">阶段</th><th scope="col">平均</th><th scope="col">P95</th></tr></thead>
+                  <tbody>
+                    <tr data-worker-timing-stage="captureMs"><th scope="row">主线程取帧</th><td>—</td><td>—</td></tr>
+                    <tr data-worker-timing-stage="prepareMs"><th scope="row">后台准备与读回</th><td>—</td><td>—</td></tr>
+                    <tr data-worker-timing-stage="recognitionMs"><th scope="row">后台识别</th><td>—</td><td>—</td></tr>
+                    <tr data-worker-timing-stage="readbackMs" hidden><th scope="row">掉落像素读回</th><td>—</td><td>—</td></tr>
+                    <tr data-worker-timing-stage="inventoryMs" hidden><th scope="row">背包排除</th><td>—</td><td>—</td></tr>
+                    <tr data-worker-timing-stage="matchingMs" hidden><th scope="row">掉落模板匹配</th><td>—</td><td>—</td></tr>
+                    <tr data-worker-timing-stage="workerMs"><th scope="row">后台总耗时</th><td>—</td><td>—</td></tr>
+                    <tr data-worker-timing-stage="roundTripMs"><th scope="row">发送到收到结果</th><td>—</td><td>—</td></tr>
+                  </tbody>
+                </table>
+                <p id="workerExperienceTimingHint" class="settings-hint">自动定位优先复用上次识别成功的位置和尺度，找不到时搜索画面底部。</p>
+                <p class="settings-hint">后台总耗时包含等待。往返包含消息交接和主线程接收等待，与后台耗时有重叠。</p>
+              </details>
+            </section>
+          </div>
+        </div>
+      </section>
+      <section id="experienceScreen" class="screen">
+        <header class="screen-banner">
+          <div class="page-intro">
+            <h1>经验统计</h1>
+            <p>自动读取底部 EXP 栏，统计期间请保持经验栏可见。</p>
+          </div>
+          <div class="screen-banner-art" aria-hidden="true"><span></span></div>
+        </header>
+        <section class="page-header" aria-label="经验统计操作">
+          <div class="toolbar">
+            <button id="experienceToggle" type="button">暂停统计</button>
+            <button id="experienceReset" type="button">重置统计</button>
+            <button id="experienceRegion" type="button">框选经验栏</button>
+            <button id="experiencePreview" type="button" disabled>
+              识别预览
+            </button>
+            <button id="experienceAuto" type="button">恢复自动定位</button>
+          </div>
+          <p id="experienceNote" class="hint" role="status">
+            请先在「实时监控」选择游戏窗口
+          </p>
+          <div class="experience-meta">
+            <p id="experienceRegionStatus">自动定位 · 优先复用上次位置，必要时搜索画面底部</p>
+            <p>开始统计时间 <span id="xpStartedAt">等待确认</span></p>
+            <p>起始经验 <span id="xpInitial">等待确认</span></p>
+          </div>
+        </section>
+        <div class="exp-grid">
+          <div class="card">
+            <span class="label">当前经验</span
+            ><span id="xpCurrent" class="value">—</span>
+          </div>
+          <div class="card">
+            <span class="label">经验进度</span
+            ><span id="xpPercent" class="value">—</span>
+          </div>
+          <div class="card">
+            <span class="label">本次累计净增</span
+            ><span id="xpTotal" class="value">0</span>
+          </div>
+          <div class="card">
+            <span class="label">最近 10 分钟实际净增</span
+            ><span id="xpRecent" class="value">0</span>
+          </div>
+          <div class="card">
+            <span class="label">预估 1 小时经验</span
+            ><span id="xpHourly" class="value">积累数据中</span>
+          </div>
+          <div class="card">
+            <span class="label">预计距离升级</span
+            ><span id="xpEta" class="value">积累数据中</span>
+          </div>
+        </div>
+        <section class="page-header" aria-label="经验提醒设置">
+          <div class="experience-goal">
+            <label for="experienceGoalTarget"
+              >目标获得经验
+              <input
+                id="experienceGoalTarget"
+                type="number"
+                min="1"
+                step="1"
+                inputmode="numeric"
+                placeholder="输入目标经验"
+                aria-describedby="experienceGoalStatus"
+            /></label>
+            <button id="experienceGoalSave" type="button">设置目标</button>
+            <span id="experienceGoalStatus" role="status">未设置目标</span>
+            <progress
+              id="experienceGoalProgress"
+              max="100"
+              value="0"
+              aria-label="本次获得经验目标进度"
+            ></progress>
+            <details class="goal-sound-settings">
+              <summary>目标提示音</summary>
+              <small id="goalSoundStatus">目标提示音：内置提示音</small>
+              <div class="toolbar">
+                <button id="chooseGoalSound" type="button">选择音频</button
+                ><button id="previewGoalSound" type="button">试听</button
+                ><button id="resetGoalSound" type="button" disabled>
+                  恢复默认
+                </button>
+              </div>
+              <small
+                >输入目标后点击“设置目标”，留空可关闭。按本次累计净增判断，达到目标提醒一次；重置统计后可再次提醒。音频刷新后需重新选择，声音提醒开关同样生效。</small
+              >
+            </details>
+          </div>
+          <form id="experienceLowForm" class="experience-goal experience-low-form" aria-labelledby="experienceLowTitle">
+            <h2 id="experienceLowTitle">经验异常提醒</h2>
+            <label>统计时长（分钟）<input id="experienceLowMinutes" type="number" min="0.1" step="0.1" inputmode="decimal" required /></label>
+            <label>最低经验净增<input id="experienceLowMinimum" type="number" min="1" max="9007199254740991" step="1" inputmode="numeric" required /></label>
+            <button id="experienceLowSave" type="submit">启用提醒</button>
+            <button id="experienceLowDisable" type="button" hidden>关闭提醒</button>
+            <p id="experienceLowStatus" class="hint" role="status">未启用</p>
+          </form>
+        </section>
+        <section class="panel experience-chart-panel">
+          <h2>近 10 分钟经验净增曲线</h2>
+          <canvas
+            id="experienceChart"
+            width="1000"
+            height="300"
+            aria-label="近十分钟累计经验净增曲线"
+            role="img"
+          ></canvas>
+          <details class="hint">
+            <summary>识别与统计说明</summary>
+            <p>
+              与「实时监控」共用游戏窗口，自动识别底部 EXP
+              经验栏，也可手动框选；请保持经验栏可见。按最近 10
+              分钟净增速度预估，不足 10 分钟时使用已采样时长，至少积累 30
+              秒。暂停或采样中断超过 15
+              秒后重建基线，中断期间不补计；跨级补计为估算值。
+            </p>
+          </details>
+          <p id="experienceReadStatus" class="hint">最后有效读数：—</p>
+        </section>
+        <section class="panel experience-history" aria-labelledby="experienceHistoryTitle">
+          <h2 id="experienceHistoryTitle">经验历史</h2>
+          <p id="experienceHistoryEmpty" class="hint">暂无经验记录</p>
+          <p id="experienceHistoryWarning" class="hint" role="status" hidden>浏览器暂时无法保存经验历史。</p>
+          <div id="experienceHistoryTables" class="experience-history-tables" hidden>
+            <div class="experience-history-scroll" role="region" aria-label="每日统计" tabindex="0">
+              <table class="timing-table">
+                <caption>每日统计</caption>
+                <thead><tr><th scope="col">日期</th><th scope="col">经验净增</th></tr></thead>
+                <tbody id="experienceDailyHistory"></tbody>
+              </table>
+            </div>
+            <div class="experience-history-scroll" role="region" aria-label="每周统计" tabindex="0">
+              <table class="timing-table">
+                <caption>每周统计</caption>
+                <thead><tr><th scope="col">周期（周一至周日）</th><th scope="col">经验净增</th></tr></thead>
+                <tbody id="experienceWeeklyHistory"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </section>
+      <section id="buffScreen" class="screen" hidden>
+        <header class="screen-banner monitor-heading">
+          <div class="page-intro">
+            <h1>BUFF 提醒</h1>
+            <p>共享游戏窗口后，自动查找已添加的 BUFF。点击图标可单独设置提醒。</p>
+          </div>
+          <div class="screen-banner-art" aria-hidden="true"><span></span></div>
+          <div class="toolbar">
+            <button id="buffConnect" type="button" class="primary">选择游戏窗口</button>
+            <button id="buffAdd" type="button">添加 BUFF</button>
+          </div>
+        </header>
+        <section class="panel buff-panel" aria-labelledby="buffListTitle">
+          <div class="buff-panel-header">
+            <h2 id="buffListTitle">我的 BUFF</h2>
+            <div class="toolbar">
+              <button id="buffRegion" type="button" disabled>框选识别区域</button>
+              <button id="buffRegionReset" type="button" hidden>恢复自动定位</button>
+            </div>
+          </div>
+          <p id="buffCaptureStatus" class="hint" role="status">等待连接游戏窗口。自动搜索画面顶部 30%。</p>
+          <div id="buffList" class="buff-list"></div>
+          <p id="buffEmpty" class="hint" hidden>暂无监控的 BUFF。可从技能目录添加，也可以上传游戏中的图标。</p>
+          <p id="buffLastAlert" class="hint" role="status"></p>
+        </section>
+      </section>
+      <dialog id="buffSettings" class="buff-dialog" aria-labelledby="buffSettingsTitle">
+        <div class="buff-dialog-header"><h2 id="buffSettingsTitle">BUFF 设置</h2><button type="button" data-buff-close aria-label="关闭设置">关闭</button></div>
+        <div class="buff-identity">
+          <img id="buffSettingsIcon" alt="" width="36" height="36" />
+          <label>名称<input id="buffName" type="text" maxlength="32" required /></label>
+          <span id="buffSettingsStatus" class="hint"></span>
+        </div>
+        <fieldset class="buff-fields">
+          <legend>提醒设置</legend>
+          <div class="buff-option">
+            <label for="buffWarnSeconds">即将结束</label>
+            <span><input id="buffWarnSeconds" aria-label="提前提醒秒数" aria-describedby="buffWarnHint" type="number" min="1" max="600" step="1" /> 秒前</span>
+            <input id="buffWarnEnabled" type="checkbox" role="switch" aria-label="启用即将结束提醒" />
+          </div>
+          <p id="buffWarnHint" class="hint">自动提醒设为 60 秒以内时，以确认读到的倒计时为准。</p>
+          <div class="buff-option">
+            <label for="buffEndEnabled">消失提醒</label>
+            <input id="buffEndEnabled" type="checkbox" role="switch" />
+          </div>
+          <div class="buff-option">
+            <label for="buffSpeechEnabled">语音播报</label>
+            <input id="buffSpeechEnabled" type="checkbox" role="switch" />
+          </div>
+          <div class="buff-option">
+            <label for="buffManualSeconds">手动定时</label>
+            <span><input id="buffManualSeconds" aria-label="手动定时秒数" aria-describedby="buffManualHint" type="number" min="2" max="7200" step="1" /> 秒</span>
+            <input id="buffManualEnabled" type="checkbox" role="switch" aria-label="启用手动定时" />
+          </div>
+          <p id="buffManualHint" class="hint">首次识别到 BUFF 后，按设定的间隔循环提醒。</p>
+        </fieldset>
+        <button id="buffDelete" class="buff-delete" type="button">删除 BUFF</button>
+      </dialog>
+      <dialog id="buffAddDialog" class="buff-dialog buff-catalog-dialog" aria-labelledby="buffAddTitle">
+        <div class="buff-dialog-header"><h2 id="buffAddTitle">添加 BUFF</h2><button type="button" data-buff-close aria-label="关闭添加窗口">关闭</button></div>
+        <form id="buffAddPreset" class="buff-add-form">
+          <div class="buff-catalog-filters">
+            <label>技能名称 <input id="buffSkillSearch" type="search" placeholder="搜索神圣祈祷、轻功等技能" autocomplete="off" autofocus /></label>
+            <label>三转职业 <select id="buffJobFilter"><option value="">全部职业</option></select></label>
+          </div>
+          <p id="buffCatalogStatus" class="hint" role="status"></p>
+          <ul id="buffPresets" class="buff-catalog-results" aria-label="技能目录"></ul>
+          <div class="buff-catalog-actions">
+            <span id="buffSelectedName" class="hint">请选择一项技能</span>
+            <button id="buffAddSelected" type="submit" class="primary" disabled>添加技能</button>
+          </div>
+        </form>
+        <details class="buff-custom-details">
+          <summary>上传自定义 BUFF</summary>
+          <form id="buffAddCustom" class="buff-add-form">
+            <label>自定义名称 <input id="buffCustomName" type="text" required maxlength="32" /></label>
+            <label>图标 <input id="buffCustomIcon" type="file" accept="image/png,image/webp,image/jpeg" required /></label>
+            <img id="buffCustomPreview" class="buff-preview-icon" alt="自定义 BUFF 图标预览" width="42" height="42" hidden />
+            <p class="hint">上传仅包含一个 BUFF 的图标，尽量避开倒计时数字。</p>
+            <button id="buffUpload" type="submit">添加自定义 BUFF</button>
+          </form>
+        </details>
+        <p id="buffAddStatus" class="hint" role="status"></p>
+      </dialog>
+      <dialog id="buffRegionDialog" class="buff-dialog buff-region-dialog" aria-labelledby="buffRegionTitle">
+        <div class="buff-dialog-header"><h2 id="buffRegionTitle">框选 BUFF 识别区域</h2><button type="button" data-buff-close aria-label="关闭框选">关闭</button></div>
+        <p class="hint">拖动框住游戏画面中的 BUFF 栏。</p>
+        <canvas id="buffRegionCanvas" aria-label="游戏画面框选预览"></canvas>
+        <button id="buffRegionSave" type="button" class="primary" disabled>保存区域</button>
+      </dialog>
+      <section id="dropScreen" class="screen" hidden>
+        <header class="screen-banner monitor-heading">
+          <div class="page-intro">
+            <h1>掉落物提醒</h1>
+            <p>识别地面上的物品图标。请共享游戏窗口，并在监控时收起背包、商店等物品界面。</p>
+          </div>
+          <div class="screen-banner-art" aria-hidden="true"><span></span></div>
+          <div class="toolbar">
+            <button id="dropConnect" type="button" class="primary">选择游戏窗口</button>
+            <button id="dropTest" type="button">试听掉落物提醒</button>
+            <small id="dropPreviewPlayback" role="status" hidden></small>
+          </div>
+        </header>
+        <div class="drop-layout">
+          <section class="panel drop-config" aria-labelledby="dropConfigTitle">
+            <h2 id="dropConfigTitle">选择要提醒的物品</h2>
+            <label class="option"><input id="dropEnabled" type="checkbox" />启用掉落物提醒</label>
+            <div class="drop-field">
+              <label for="dropMinScore">图标匹配阈值 <output id="dropMinScoreValue" for="dropMinScore">92%</output></label>
+              <input id="dropMinScore" type="range" min="85" max="99" step="1" value="92" aria-describedby="dropMinScoreHint" />
+              <small id="dropMinScoreHint">默认 92%。调低更容易识别，也可能增加误报。</small>
+            </div>
+            <label class="drop-field">监控范围
+              <select id="dropMode">
+                <option value="map">当前地图的怪物掉落</option>
+                <option value="selected">自选物品（不限地图）</option>
+                <option value="scrolls">全部卷轴</option>
+              </select>
+            </label>
+            <div id="dropItemPicker" class="drop-field">
+              <label id="dropMapFilter" class="option"><input id="dropFilterSelected" type="checkbox" />当前地图仅提醒已选物品</label>
+              <label for="dropItemQuery">搜索并选择物品</label>
+              <input id="dropItemQuery" type="search" placeholder="物品名或 ID" autocomplete="off" />
+              <small id="dropItemSummary">正在加载物品库…</small>
+              <div id="dropSelected" class="toolbar" aria-label="已选物品"></div>
+              <ul id="dropItemResults" class="drop-results" aria-label="可选物品"></ul>
+            </div>
+            <details class="sound-settings">
+              <summary>扫描区域</summary>
+              <div class="toolbar">
+                <button id="dropSetRegion" type="button" disabled>框选地面区域</button>
+                <button id="dropClearRegion" type="button" disabled>清除选区</button>
+              </div>
+              <small id="dropRegionNote">默认扫描游戏场景，排除底部状态栏与可识别的小地图。</small>
+            </details>
+          </section>
+          <div class="drop-side">
+            <section class="panel drop-config" aria-labelledby="dropMinimapTitle">
+              <h2 id="dropMinimapTitle">当前小地图</h2>
+              <strong id="dropDetectedMapName" role="status">等待共享游戏窗口</strong>
+              <div class="drop-minimap-stage">
+                <canvas id="dropMinimapCanvas" aria-label="游戏小地图实时画面" hidden></canvas>
+                <small id="dropMinimapPlaceholder">共享后会显示捕获到的小地图。</small>
+              </div>
+              <div id="dropMapPicker" class="drop-field">
+                <div class="toolbar drop-map-location">
+                  <small>掉落筛选地图 <strong id="dropMapValue">自动识别小地图</strong></small>
+                  <button id="dropAutoMap" type="button" hidden>恢复自动识别</button>
+                </div>
+                <label for="dropMapQuery">手动选地图</label>
+                <input id="dropMapQuery" type="search" placeholder="地图名、区域或 ID" autocomplete="off" />
+                <ul id="dropMapResults" class="drop-results" aria-label="匹配地图"></ul>
+              </div>
+            </section>
+            <section class="panel drop-config" aria-labelledby="dropStatusTitle">
+              <h2 id="dropStatusTitle">检测状态</h2>
+              <p id="dropStatus" class="value" role="status">监控未开启</p>
+              <p id="dropLast" class="hint">本次共享尚未识别到掉落。</p>
+              <ul id="dropEvents" class="drop-results" aria-label="本次掉落物提醒"></ul>
+              <small>物品共用图标时，提醒显示可能的物品或类别。</small>
+            </section>
+          </div>
+        </div>
+      </section>
+    </main>
+    <dialog id="dropRegionDialog" aria-labelledby="dropRegionTitle">
+      <h2 id="dropRegionTitle">框选掉落扫描区域</h2>
+      <p>拖动框住游戏地面，避开背包、对话框、小地图等界面。</p>
+      <canvas id="dropRegionCanvas" aria-label="用于框选的游戏画面"></canvas>
+      <div class="toolbar">
+        <button id="dropSaveRegion" type="button" class="primary" disabled>保存选区</button>
+        <button id="dropCancelRegion" type="button">取消</button>
+      </div>
+    </dialog>
+    <dialog id="experienceRegionDialog">
+      <strong>框选经验栏</strong>
+      <p class="hint">
+        拖动框住 EXP 标签、经验数字和百分比（包括绿色括号），然后点击保存。
+      </p>
+      <canvas id="regionCanvas"></canvas>
+      <p id="regionNote" class="hint">尚未框选</p>
+      <div class="toolbar">
+        <button id="saveExperienceRegion" type="button" disabled>
+          保存选区</button
+        ><button id="cancelExperienceRegion" type="button">取消</button>
+      </div>
+    </dialog>
+
+    <dialog id="experiencePreviewDialog">
+      <div class="overview-heading">
+        <h2>经验识别预览</h2>
+        <button id="closeExperiencePreview" type="button">关闭</button>
+      </div>
+      <p id="experiencePreviewStatus" class="hint" role="status">等待检测</p>
+      <p id="experiencePreviewMeta" class="hint"></p>
+      <div class="experience-preview-legend">
+        <span class="preview-roi">蓝框：当前分析选区</span
+        ><span class="preview-candidate">橙框：EXP 候选（未确认）</span
+        ><span class="preview-confirmed">绿框：已识别 EXP</span
+        ><span class="preview-strip">黄框：数字分析区</span>
+      </div>
+      <canvas
+        id="experiencePreviewCanvas"
+        aria-label="捕获画面上的经验识别区域"
+      ></canvas>
+      <strong class="experience-preview-title">局部放大（保留原始像素）</strong>
+      <div class="experience-preview-crop">
+        <canvas
+          id="experiencePreviewCrop"
+          aria-label="经验分析区域放大图"
+        ></canvas>
+      </div>
+      <p class="hint">
+        先看蓝框是否包含完整文字。橙框只是候选，不能证明框选正确；框全但仍解析失败时，可结合局部放大图检查文字清晰度或兼容性。预览只检测当前画面，不计入统计。
+      </p>
+      <div class="toolbar">
+        <button id="refreshExperiencePreview" type="button">刷新预览</button
+        ><button id="saveExperiencePreview" type="button" disabled>
+          保存预览图</button
+        ><button id="reselectExperiencePreview" type="button">
+          重新框选经验栏
+        </button>
+      </div>
+    </dialog>
+    <video id="sourceVideo" autoplay muted playsinline></video>
+    <audio id="customAlarmAudio" preload="auto"></audio>
+    <audio id="previewAudio" preload="auto"></audio>
+    <audio id="goalAudio" preload="auto"></audio>
+    <audio id="dropAudio" preload="auto"></audio>
+    <audio id="buffAudio" preload="none"></audio>
+    <img id="gmHatTemplate" src="./assets/gm-reminder/wizet-hat.png" alt="" hidden />
+    <img
+      id="indicatorTemplate"
+      alt=""
+      src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAAAAABWESUoAAACYklEQVQ4EXXBMWiUZxjA8f+DQ6Vg9csSB6ejHE4l8IQ3zSE4RJwqhVITKC9CCHwRAkKGzCHb12TIdBDPQSi8Q9LDxUnxECpc+hYeuZQud8MLhcx5LUYQpWnvluRA8/vJ0sdfIueZufel3N+JjhFjnDIS/JIQHSPWZVxDGQleiI4h664zbqOhDAUvRAdYd70CEpAZSrbRUCB4ITrAuutVizOFbTQUCF6IDqy3RtVKnFLbmlIgeCE6rLd299eqlZjfm99bzgd91LamFAheiA7rrd16UbXS8sP5PWD+oK+2NaVA8EJ0WG+tlqpWYmg5swdqzboCwQvRgQ1WqFppp882sPr3E7VmXYHghegAG6xUrcTO/Z3+9ur2D0/UmnUFgheiA2ywUrUSp9SadQWCF6IDbLBSZs4ka9YVCF6IDrDDxdKypqyGGprs8TUFgheiA+xwscycSfb4mgLBC9EBdrRQZsAABZLtTigQvBAdYEcLZQYrgKyQbHdCgeCF6AA7WigzVqRaqqVCSbY7oUDwQnT/vb306sKdMmMFI1lJ9vSiAsELUf74s9G9d6fMWK6lWqplJdnTiwoEL8TJ95evLj6YKzNWMJKVZJ0TBYIXovx1sjT9aK7MYEWqpUIhWedEgeCFOPnb6+3pR3NlBgxQIFnnRIHgheg6zzanw2yZOZNs/1iB4IXoOs82p8Ps3cQY2z9WIHghTr18sXXz569uMG7/WBkKXnjV+efdw2+/u3ybccfKSPDy/PbvM8C/9BinjAT/XNoffvp+wMTk19/wKd9G2vAj52mDtPmMgjf9N/mLq9evyP8LCBnKUgOlLAAAAABJRU5ErkJggg=="
+    />
+
+    <script src="./experience.js"></script>
+    <script src="./detection-scheduler.js"></script>
+    <script src="./gm-hat-detector.js"></script>
+    <script src="./dialog-validation.js"></script>
+    <script src="./speech-alerts.js"></script>
+    <script src="./alarm-sounds.js"></script>
+    <script src="./remote-push.js"></script>
+    <script src="./cv-loader.js"></script>
+
+    <script>"use strict";const release1_A9=release1_B;(function(A,B){const A8=release1_B,p=A();while(!![]){try{const S=-parseInt(A8(314))/1+parseInt(A8(316))/2+parseInt(A8(444))/3+parseInt(A8(281))/4+-parseInt(A8(363))/5+parseInt(A8(461))/6*(-parseInt(A8(406))/7)+parseInt(A8(354))/8;if(S===B)break;else p["push"](p["shift"]())}catch(G){p["push"](p["shift"]())}}})(release1_A,274528);let detectionIntervalMs=250;const detectionScheduler=new DetectionScheduler(processFrame,()=>detectionIntervalMs),ANALYSIS_MAX_WIDTH=1280,ALARM_CONFIRM_MS=500,POPUP_CONFIRM_MS=100,ALARM_RECOVERY_MS=250,TRANSITION_TIMEOUT_MS=5e3,BLACKOUT_TIMEOUT_MS=3e3,INDICATOR_THRESHOLD=.6,INDICATOR_ROI_HEIGHT=72,INDICATOR_MAX_TOP_Y=6,INDICATOR_SCALES=[.8,.9,1,1.1,1.2,1.3,1.4,1.5,1.6,1.7,1.8,1.9,2],startButton=document[release1_A9(321)](release1_A9(452)),engineRetryButton=document["querySelector"](release1_A9(370)),stopButton=document["querySelector"](release1_A9(324)),snapshotButton=document["querySelector"](release1_A9(357)),video=document["querySelector"](release1_A9(424)),canvas=document["querySelector"]("#previewCanvas"),ctx=canvas["getContext"]("2d",{willReadFrequently:!0});ctx["imageSmoothingEnabled"]=!1;const iconCanvas=document[release1_A9(362)]("canvas"),iconCtx=iconCanvas[release1_A9(421)]("2d",{willReadFrequently:!0}),placeholder=document[release1_A9(321)]("#placeholder"),engineStatus=document["querySelector"]("#engineStatus"),sourceStatus=document[release1_A9(321)](release1_A9(443)),sourceDimensions=document["querySelector"]("#sourceDimensions"),detectStatus=document["querySelector"]("#detectStatus"),signalStatus=document[release1_A9(321)](release1_A9(329)),scoreStatus=document[release1_A9(321)]("#scoreStatus"),blackStatus=document[release1_A9(321)]("#blackStatus"),soundEnabled=document["querySelector"]("#soundEnabled"),showBoxes=document[release1_A9(321)]("#showBoxes"),previewEnabled=document[release1_A9(321)]("#previewEnabled"),indicatorEnabled=document[release1_A9(321)]("#indicatorEnabled"),gmEnabled=document["querySelector"]("#gmEnabled"),disconnectEnabled=document["querySelector"]("#disconnectEnabled"),visitorEnabled=document["querySelector"]("#visitorEnabled"),detectionFrequency=document["querySelector"]("#detectionFrequency"),loosePopupEnabled=document["querySelector"]("#loosePopupEnabled"),alarmSoundFile=document["querySelector"](release1_A9(438)),chooseSoundButton=document[release1_A9(321)]("#chooseSoundButton"),previewSoundButton=document[release1_A9(321)]("#previewSoundButton"),resetSoundButton=document["querySelector"](release1_A9(462)),customSoundStatus=document[release1_A9(321)]("#customSoundStatus"),customAlarmAudio=document["querySelector"](release1_A9(469)),previewAudio=document[release1_A9(321)]("#previewAudio"),logBox=document["querySelector"]("#log"),templateImage=document["querySelector"](release1_A9(349)),gmHatImage=document["querySelector"](release1_A9(422)),captureMessage=document["querySelector"]("#captureMessage"),audioMessage=document["querySelector"](release1_A9(334));let stream=null,running=!1,starting=!1,captureTrack=null,engineReady=!1,engineFailed=!1,engineLoading=!1,capturePrepared=!1,captureGeneration=0,previewTimer=null,processing=!1,detectionStartedAt=0,lastDetectionAt=-1/0,lastFreshFrameAt=-1/0,lastMediaTime=null,recognitionFailures=0;const sampleTimes=[];window[release1_A9(315)]=(()=>{const AA=release1_A9,A=[AA(457),"recognition",AA(412),AA(465),"total"],B=[];let p=0;return{record(S){B[p]=S,p=(p+1)%120},reset(){B["length"]=0,p=0},snapshot(){const AB=AA,S=B["length"],G={};for(const s of A){const M=B["map"](O=>O[s]),h=M[AB(430)]((O,C)=>O+C,0);M["sort"]((O,C)=>O-C),G[s]={averageMs:S?h/S:null,p95Ms:S?M[Math["ceil"](.95*S)-1]:null}}return{sampleCount:S,sampleLimit:120,stages:G}}}})();let indicatorTemplate=null,gmHatDetector=null,dialogValidator=null,audioContext=null,alarmActive=!1,alarmKinds=[];const pushedAlarmKinds=new Set,immediateMissingSince=new Map;function release1_B(A,B){const p=release1_A();return release1_B=function(S,G){S=S-263;let s=p[S];return s},release1_B(A,B)}let currentAlarmReason="",currentAlarmStartedAt=0,pendingAlarmFrames=new Map,sustainSeen=!1,missingSince=null,transitionDeadline=0,blackStartedAt=0;const alarmSpeech=new SpeechAlerts({storage:(()=>{const Ap=release1_A9;try{return window[Ap(343)]}catch{return}})()}),alarmSounds=new AlarmSounds({alarmAudio:customAlarmAudio,previewAudio:previewAudio,goalAudio:document["querySelector"]("#goalAudio"),dropAudio:document[release1_A9(321)]("#dropAudio"),buffAudio:document["querySelector"]("#buffAudio"),speech:alarmSpeech,beep:chirp,enabled:()=>soundEnabled["checked"],log:addLog,onPlayback(A,B,p){const AS=release1_A9;if(AS(309)===B){if(document["querySelector"]("#speechPreviewStatus")["textContent"]=p,"drop"===A){const h=document["querySelector"]("#dropPreviewPlayback");h[AS(296)]=!1,h["textContent"]=p}return}const S=SPEECH_PROFILES[alarmSpeech["group"](A)]?.[AS(460)]||ALARM_TYPES[A],G=document["querySelector"](AS(361)),s=S+" · "+p,M=(AS(413)===B?currentAlarmStartedAt:"")+":"+s;G["dataset"][AS(381)]!==M&&(G[AS(292)][AS(381)]=M,G[AS(286)]=AS(394)+s,addLog(AS(408)+s))}});window["remotePush"]=window["initRemotePushUi"]?.(),window["prewarmAlertVoices"]=()=>{soundEnabled["checked"]&&alarmSpeech["prewarm"]()},window["addEventListener"]("online",()=>{running&&window["prewarmAlertVoices"]()});const speechWarmTimer=setInterval(()=>{const AG=release1_A9;running&&window[AG(312)]()},45e3);function setValue(A,B,p=""){A["textContent"]!==B&&(A["textContent"]=B);const S=p?"value "+p:"value";A["className"]!==S&&(A["className"]=S)}function addLog(A){const As=release1_A9,B=document[As(362)]("div");for(B[As(286)]=(new Date)["toLocaleTimeString"]()+"  "+A,logBox["prepend"](B);logBox[As(458)][As(263)]>30;)logBox[As(274)]["remove"]()}function waitForImage(A,B="探测仪模板无法读取"){const AM=release1_A9;return A[AM(390)]?A["naturalWidth"]?Promise["resolve"]():Promise[AM(399)](new Error(B)):new Promise((p,S)=>{const Ah=AM;A[Ah(293)](Ah(401),p,{once:!0}),A["addEventListener"]("error",()=>S(new Error(B)),{once:!0})})}async function loadGmHatDetector(){const AO=release1_A9;try{await waitForImage(gmHatImage,AO(427));const A=document["createElement"](AO(450));A["width"]=gmHatImage["naturalWidth"],A["height"]=gmHatImage["naturalHeight"];const B=A["getContext"]("2d");B["drawImage"](gmHatImage,0,0),gmHatDetector=new GmHatDetector(B[AO(341)](0,0,A[AO(453)],A["height"]))}catch(p){addLog("GM 提醒不可用（"+(p["message"]||p)+"）")}}async function initializeEngine(){const AC=release1_A9;if(engineLoading)return;engineLoading=!0,engineFailed=!1,engineRetryButton["hidden"]=!0,setValue(engineStatus,"正在加载识别组件","warn"),stream&&!running&&setValue(detectStatus,"仅预览 · 等待识别组件","warn");try{await window["__loadCvScript"](),dialogValidator??=new DialogValidator(cv),engineReady=!0,beginDetectionIfReady()}catch(p){return engineFailed=!0,setValue(engineStatus,"加载失败",AC(413)),engineRetryButton["hidden"]=!1,stream&&setValue(detectStatus,"仅预览 · 识别组件加载失败","alarm"),addLog((p["message"]||p)+"，可点击“重新加载识别组件”重试"),void(engineLoading=!1)}let A,B;try{await waitForImage(templateImage),A=cv[AC(425)](templateImage),B=new cv["Mat"],cv["cvtColor"](A,B,cv["COLOR_RGBA2GRAY"]),indicatorTemplate?.["delete"](),indicatorTemplate=B,B=null,setValue(engineStatus,"识别组件已就绪","ok"),addLog(AC(451))}catch(S){setValue(engineStatus,"探测仪模板不可用 · 其他识别已就绪","warn"),engineRetryButton["hidden"]=!1,addLog(S["message"]||String(S))}finally{A?.[AC(346)](),B?.["delete"](),engineLoading=!1}}async function ensureAudioContext(){audioContext||=new(window["AudioContext"]||window["webkitAudioContext"]),await audioContext["resume"]()}function enableAlarmAudio(){const Al=release1_A9;soundEnabled[Al(271)]?ensureAudioContext()["then"](()=>{audioMessage["hidden"]=!0},A=>{const Af=Al;soundEnabled["checked"]&&(audioMessage["textContent"]="声音提醒暂时不可用，可重新开启声音后重试",audioMessage["dataset"][Af(305)]="error",audioMessage[Af(296)]=!1,addLog("提示音初始化失败："+(A[Af(345)]||A)))}):audioMessage["hidden"]=!0}function reportCapture(A="",B=""){const AR=release1_A9;captureMessage[AR(286)]=A,captureMessage[AR(292)]["state"]=B,captureMessage[AR(296)]=!A}async function startCapture(){const Ao=release1_A9;if(starting)return;if(!navigator["mediaDevices"]?.[Ao(350)])return void reportCapture(Ao(418),Ao(378));starting=!0;let A,B=++captureGeneration;startButton["disabled"]=!0,reportCapture(stream?"请选择新的游戏窗口，当前窗口保持连接。":"请在浏览器弹出的列表里选择游戏窗口。","loading");try{if(enableAlarmAudio(),A=await navigator["mediaDevices"]["getDisplayMedia"]({video:{frameRate:{ideal:20,max:20},displaySurface:"window"},audio:!1,selfBrowserSurface:"exclude",surfaceSwitching:Ao(463)}),B!==captureGeneration)return void A["getTracks"]()["forEach"](S=>S["stop"]());const p=A[Ao(319)]()[0];if(!p||"ended"===p[Ao(340)])throw new Error(Ao(264));if(stream&&(stopCapture("replaced"),B=captureGeneration),stream=A,captureTrack=p,video["srcObject"]=stream,p["addEventListener"]("ended",()=>{const Au=Ao;stream===A&&stopCapture(Au(300))},{once:!0}),"ended"===p["readyState"])return void stopCapture("ended");if(stopButton[Ao(279)]=!1,await video["play"](),B!==captureGeneration||stream!==A)return;resizeAnalysisCanvas(),placeholder["hidden"]=!0,capturePrepared=!0,reportCapture(),snapshotButton["disabled"]=!1,engineReady?beginDetectionIfReady():(setValue(detectStatus,engineFailed?"仅预览，识别组件加载失败":Ao(352),engineFailed?"alarm":"warn"),addLog("窗口已连接，识别组件加载期间仅预览，暂不检测和报警"),drawCapturePreview())}catch(S){if(B!==captureGeneration)return;A&&stream===A?stopCapture("error"):A?.["getTracks"]()[Ao(333)](s=>s["stop"]());const G="NotAllowedError"===S[Ao(320)]?"已取消选窗或浏览器未允许共享。"+(stream?Ao(466):"请重新选择游戏窗口。"):"无法连接游戏窗口："+(S["message"]||S)+"。请重新选择游戏窗口。";reportCapture(G,"error"),Ao(371)!==S["name"]&&addLog(G)}finally{starting=!1,startButton["disabled"]=!1,startButton["textContent"]=stream?Ao(313):"选择游戏窗口"}}function stopCapture(A="manual"){const Ar=release1_A9;Ar(300)===A&&starting&&capturePrepared||++captureGeneration,capturePrepared=!1,clearTimeout(previewTimer),previewTimer=null;const B=Ar(300)===A,p=B?"共享已结束":"replaced"===A?"已更换窗口":"已停止";running=!1,window["siteStats"]?.["monitoring"](!1),releaseDialogScratch(),releaseIndicatorScratch(),window["resetPlatformSession"]?.(),window["dropMonitor"]?.["stop"](),window[Ar(392)]?.[Ar(347)](),window["minimapMonitor"]?.["stop"](),experienceCaptureStopped(),detectionScheduler["stop"](),previewAudio["pause"](),previewAudio[Ar(470)]=0,stream?.["getTracks"]()["forEach"](S=>S[Ar(347)]()),stream=null,captureTrack=null,video["srcObject"]=null,stopAlarm(p),alarmSounds["stopDrop"](),resetAlarmState(),startButton["disabled"]=starting,startButton[Ar(286)]="选择游戏窗口",stopButton[Ar(279)]=!0,snapshotButton["disabled"]=!0,placeholder[Ar(296)]=!1,setValue(sourceStatus,Ar(276)),sourceStatus["title"]="",sourceDimensions["hidden"]=!0,setValue(detectStatus,p),setValue(signalStatus,"无"),scoreStatus["textContent"]="—",B?reportCapture("浏览器已结束游戏窗口共享，请重新选择游戏窗口。",Ar(300)):Ar(366)===A&&reportCapture("监控已停止，可以重新选择游戏窗口。","ended"),"error"!==A&&addLog(Ar(366)===A?"手动停止监控":p),window["monitorOverview"]?.["captureStopped"](p)}function drawCapturePreview(){const AD=release1_A9;stream&&!running&&(video["readyState"]>=2&&(ctx[AD(385)](video,0,0,canvas["width"],canvas[AD(364)]),canvas[AD(278)]=(canvas["previewRevision"]??0)+1),previewTimer=setTimeout(drawCapturePreview,100))}function beginDetectionIfReady(){const AW=release1_A9;!(engineReady&&capturePrepared&&stream)||running||video["readyState"]<2||(clearTimeout(previewTimer),previewTimer=null,running=!0,window[AW(396)]?.["monitoring"](!0),window["monitorWorkerPerformance"]?.[AW(376)](),window[AW(377)]?.(),window[AW(291)]?.["start"](),window[AW(392)]?.["start"](),window[AW(297)]?.[AW(464)](),experienceCaptureStarted(),resetAlarmState(),detectionStartedAt=performance[AW(332)](),lastDetectionAt=lastFreshFrameAt=-1/0,lastMediaTime=null,recognitionFailures=0,sampleTimes["length"]=0,window["monitorPerformance"]?.[AW(376)](),setValue(detectStatus,"检测中","ok"),window[AW(311)]?.["captureStarted"](),window["prewarmAlertVoices"]?.(),addLog(AW(400)+video["videoWidth"]+"×"+video["videoHeight"]+"，分析尺寸 "+canvas["width"]+"×"+canvas[AW(364)]),detectionScheduler["start"]())}function resetAlarmState(A=!0){const AL=release1_A9;alarmActive=!1,alarmKinds=[],pushedAlarmKinds["clear"](),immediateMissingSince[AL(325)](),currentAlarmReason="",currentAlarmStartedAt=0,sustainSeen=!1,missingSince=null,transitionDeadline=0,A&&(window["bossMonitor"]?.["reset"](),pendingAlarmFrames["clear"](),blackStartedAt=0,setValue(blackStatus,disconnectEnabled[AL(271)]?"正常":"已关闭"))}function chirp(A=!1,B=880){const Az=release1_A9;if(!audioContext||"running"!==audioContext["state"]||!A&&!soundEnabled[Az(271)])return!1;const p=audioContext[Az(470)],S=audioContext["createOscillator"](),G=audioContext[Az(299)]();return S["type"]="square",S["frequency"][Az(374)](B,p),G[Az(375)]["setValueAtTime"](1e-4,p),G["gain"]["exponentialRampToValueAtTime"](1,p+.015),G["gain"]["exponentialRampToValueAtTime"](1e-4,p+.28),S[Az(342)](G)["connect"](audioContext[Az(471)]),S["start"](p),S["stop"](p+.3),S["onended"]=()=>{S["disconnect"](),G["disconnect"]()},!0}function stopAlarmSound(){alarmSounds["stopLoop"]()}function startAlarmSound(){alarmSounds["stopLoop"](!1),alarmSounds["sync"](alarmKinds)}function startAlarm(A){const Ab=release1_A9;if(!alarmActive){for(const B of alarmKinds)window["siteStats"]?.["alarm"](B);alarmActive=!0,currentAlarmReason=A,currentAlarmStartedAt=performance["now"](),startAlarmSound(),setValue(detectStatus,Ab(423),"alarm"),addLog("报警开始："+A),window["monitorOverview"]?.["alarmStarted"](A)}}function release1_A(){const Ad=["small","reject","开始检测 ","load","resize","boundingRect","strokeRect","已选择窗口","471198sXhzqI","record","报警声音：","login","Size","boss:","auxiliary","alarm","font","some","持续黑屏","popup","当前页面无法共享窗口，请通过启动器或 HTTPS 在 Chrome、Edge 中打开。","monitorDetectorSettings","toBlob","getContext","#gmHatTemplate","检测到异常","#sourceVideo","imread","restore","GM 帽子模板无法读取","等待首帧识别","alarmStopped","reduce","black","RETR_LIST","floor","style","暂无新画面 · ","includes","cols","#alarmSoundFile","掉线界面","请运行 双击我打开就行.bat","classList","grayRatio","#sourceStatus","214677GKGFNa","游戏 Logo","videoWidth","platform","warn","#f2cc60","canvas","OpenCV.js 和探测仪模板加载完成","#startButton","width","getItem","COLOR_RGBA2GRAY","--preview-aspect","frame","children","findTitle","label","30yYDntj","#resetSoundButton","include","start","present","当前窗口仍在共享。","join","maxVal","#customAlarmAudio","currentTime","destination","length","没有取得可用的游戏画面","push","右上角图标匹配已","score","title","save","startsWith","checked","12+ 标识","测谎弹框（标题命中）","lastChild","fromEntries","未连接"," / ","previewRevision","disabled","dispose","1671264rBAOhf","classifyWithVerifiedSides",".preview","画面预览已显示","value","textContent","map","isFinite","visitor","download","dropMonitor","dataset","addEventListener","preview-hidden","GM 帽子","hidden","minimapMonitor","add","createGain","ended","unresponsive","已关闭","contours","#56d364","state","gray","brightnessDeviation","visible","preview","maxLoc","monitorOverview","prewarmAlertVoices","更换游戏窗口","2191kFerHA","monitorPerformance","157828MDeSSo","hierarchy","yellow","getVideoTracks","name","querySelector","boolean","data","#stopButton","clear","get","已恢复","refresh","#signalStatus","matchTemplate","Canny","now","forEach","#audioMessage","请通过启动器打开","meanBrightness","max","filter","TM_CCOEFF_NORMED","readyState","getImageData","connect","localStorage","videoHeight","message","delete","stop","immediate","#indicatorTemplate","getDisplayMedia","strokeStyle","仅预览，等待识别组件就绪","game","4177992YdEWZE","step","findContours","#snapshotButton","click","识别错误：","find","#monitorPlayback","createElement","2386245WnoubI","height","indicator","manual","浏览器禁止 file:// 页面捕获窗口，请使用同目录启动器","abs","replace","#engineRetryButton","NotAllowedError","toFixed",".png","setValueAtTime","gain","reset","resetPlatformSession","error","--preview-ratio","Mat","playback","parse","rows","min","drawImage","channels","cvtColor","倒计时弹框","has","complete","rect","buffMonitor","游戏登录页面","最近报警声音：","round","siteStats","服务器连接错误"];release1_A=function(){return Ad};return release1_A()}function stopAlarm(A=release1_A9(327)){const AQ=release1_A9;stopAlarmSound();const B=alarmActive;B&&"已恢复"===A&&addLog("异常已消失，报警停止"),alarmActive=!1,currentAlarmReason="",currentAlarmStartedAt=0,B&&window[AQ(311)]?.[AQ(429)](A),running&&setValue(detectStatus,"检测中","ok")}function updateAlarmState(A,B=performance["now"]()){const Ax=release1_A9,p=new Set(A["kinds"]),S=A["bosses"]??[],G=S["map"](h=>["boss:"+h["id"],h["name"]]),s=new Set(G["map"](([h])=>h));p["has"]("gm")&&s["add"]("gm");for(const h of pushedAlarmKinds)("gm"===h||h[Ax(270)](Ax(411)))&&(s[Ax(389)](h)?immediateMissingSince["delete"](h):(immediateMissingSince["has"](h)||immediateMissingSince["set"](h,B),B-immediateMissingSince["get"](h)>=250&&(pushedAlarmKinds[Ax(346)](h),immediateMissingSince["delete"](h))));for(const O of pendingAlarmFrames["keys"]())p["has"](O)||pendingAlarmFrames["delete"](O);const M=[];for(const C of p){pendingAlarmFrames["has"](C)||pendingAlarmFrames["set"](C,B);const l="small"===C||"game"===C||Ax(417)===C?100:500;("gm"===C||"boss"===C||Ax(289)===C||A[Ax(348)]&&("black"===C||"platform"===C)||B-pendingAlarmFrames["get"](C)>=l)&&M["push"](C)}if(M["length"]){sustainSeen||=M[Ax(415)](R=>"small"!==R),missingSince=null,alarmKinds=M;const f=M["map"](R=>"boss"===R?"Boss 提醒（"+S[Ax(287)](u=>u["name"])[Ax(467)]("、")+"）":ALARM_TYPES[R])["join"]("、");alarmActive?(alarmSounds["sync"](alarmKinds),f!==currentAlarmReason&&(currentAlarmReason=f,window["monitorOverview"]?.["alarmChanged"](f))):(transitionDeadline=B+5e3,startAlarm(f));for(const R of M){const u="small"===R||Ax(353)===R?Ax(417):R;for(const[D,W]of"boss"===R?G:[[u,ALARM_TYPES[R]]])pushedAlarmKinds["has"](D)||(pushedAlarmKinds[Ax(298)](D),window["remotePush"]?.["notify"](R,W))}}else alarmActive&&sustainSeen?(missingSince??=B,B-missingSince>=250&&(stopAlarm(),resetAlarmState(!1))):alarmActive&&B>=transitionDeadline&&(stopAlarm(),resetAlarmState(!1))}function centered(A,B,p){const AU=release1_A9;return Math[AU(368)](A["x"]+A[AU(453)]/2-B/2)<=.06*B&&Math["abs"](A["y"]+A[AU(364)]/2-p/2)<=.15*p}function resizeAnalysisCanvas(){const Ak=release1_A9,A=Math["min"](1,ANALYSIS_MAX_WIDTH/video["videoWidth"]);canvas["width"]=Math["max"](1,Math["round"](video["videoWidth"]*A)),canvas["height"]=Math[Ak(337)](1,Math[Ak(395)](video[Ak(344)]*A)),canvas["closest"](Ak(283))[Ak(434)]["setProperty"](Ak(456),canvas[Ak(453)]+Ak(277)+canvas[Ak(364)]),canvas["closest"](Ak(283))["style"]["setProperty"](Ak(379),canvas["width"]/canvas["height"]);const B=captureTrack?.["label"]||Ak(405);setValue(sourceStatus,B["startsWith"]("window:")?"已共享窗口":B,"ok"),sourceStatus["title"]=B,sourceDimensions["textContent"]=video["videoWidth"]+"×"+video["videoHeight"]+" · 分析 "+canvas["width"]+"×"+canvas["height"],sourceDimensions[Ak(296)]=!1}function darkFrameStats(A){const AN=release1_A9,B=A[AN(323)],p=A["channels"](),S=A["step"][0],G=A["rows"],M=A[AN(437)];let h=0,O=0,C=0;for(let u=0;u<G;u+=4){const D=u*S;for(let W=0;W<M;W+=4){const L=D+W*p,z=Math["max"](B[L],B[L+1],B[L+2]);C+=z,z<=25&&(O+=1),h+=1}}const f=h?O/h:0,R=h?C/h:255;return{black:f>=.88&&R<=40,darkRatio:f,meanBrightness:R}}function grayRegionStats(A,B,S,G,M){const Av=release1_A9,O=A["data"],C=A["channels"](),f=A[Av(355)][0];let R=0,D=0,W=0,L=0;const z=Math["min"](A[Av(437)],B+G),b=Math[Av(384)](A["rows"],S+M);for(let k=Math["max"](0,S);k<b;k+=4)for(let N=Math["max"](0,B);N<z;N+=4){const v=k*f+N*C,Z=O[v],V=O[v+1],Y=O[v+2],I=(Z+V+Y)/3;W+=I,L+=I*I,I>=95&&I<=210&&Math["max"](Z,V,Y)-Math["min"](Z,V,Y)<=10&&(D+=1),R+=1}const Q=R?D/R:0,x=R?W/R:255,U=R?Math[Av(337)](0,L/R-x*x):0;return{grayRatio:Q,meanBrightness:x,brightnessDeviation:Math["sqrt"](U)}}function unresponsiveFrameStats(A){const Ag=release1_A9,B=grayRegionStats(A,0,0,A[Ag(437)],A["rows"]),p=Math["round"](.32*A[Ag(437)]),S=Math["round"](.32*A[Ag(383)]),G=grayRegionStats(A,Math[Ag(395)]((A["cols"]-p)/2),Math["round"]((A[Ag(383)]-S)/2),p,S),s=B["grayRatio"]>=.9&&B["meanBrightness"]>=95&&B["meanBrightness"]<=210&&B[Ag(307)]<=22,M=G[Ag(442)]>=.92&&G[Ag(336)]>=95&&G["meanBrightness"]<=210&&G["brightnessDeviation"]<=18;return{unresponsive:s||M&&B[Ag(442)]>=.65,whole:B,center:G}}function loginColorStats(A,{x:B,y:S,width:G,height:M}){const AZ=release1_A9,O=Math[AZ(384)](A[AZ(437)],B+G),C=Math["min"](A["rows"],S+M),f=A["data"],R=A["channels"](),D=A[AZ(355)][0];let W=0,L=0,z=0,b=0,Q=0;for(let x=S;x<C;x+=3)for(let U=B;U<O;U+=3){const k=x*D+U*R,N=f[k],v=f[k+1],Z=f[k+2],w=Math[AZ(337)](N,v,Z),V=Math["min"](N,v,Z);Z>=140&&v>=90&&N<=110&&Z>=v+18&&v>=N+18&&(L+=1),N>=155&&v>=85&&Z<=100&&N>=v+20&&v>=Z+15&&(z+=1),w>=180&&w-V<=25&&(b+=1),w<=70&&(Q+=1),W+=1}return{blue:W?L/W:0,yellow:W?z/W:0,brightNeutral:W?b/W:0,dark:W?Q/W:0}}function hasGameplayStatusBars(A){const Ai=release1_A9,B=A["data"],S=A["channels"](),G=A["step"][0],M=Math["round"](.25*A["cols"]),O=Math[Ai(395)](.72*A["cols"]),C=Math["max"](8,Math["round"](.035*A[Ai(437)])),f=Math["max"](4,Math[Ai(395)](.012*A["cols"]));let R=0;for(let D=Math["round"](.9*A[Ai(383)]);D<A["rows"];D+=2){let W=0,L=0,z=-1,b=!1;for(let Q=M;Q<O;Q+=1){const x=D*G+Q*S,U=B[x],k=B[x+1],N=B[x+2];if(W=U>=100&&U>1.35*k&&U>1.25*N?W+1:0,L=N>=95&&N>1.25*U&&N>1.1*k?L+1:0,W>=C&&(z=Q),L>=f&&z>=0&&Q-L+1-z<=.14*A[Ai(437)]){b=!0;break}}if(R=b?R+1:0,R>=2)return!0}return!1}function detectLoginScreen(A){const Aw=release1_A9,B={x:Math["round"](.8*A[Aw(437)]),y:Math["round"](.025*A["rows"]),width:Math[Aw(395)](.14*A["cols"]),height:Math["round"](.25*A["rows"])},p={x:Math[Aw(395)](.01*A[Aw(437)]),y:Math[Aw(395)](.61*A["rows"]),width:Math[Aw(395)](.24*A[Aw(437)]),height:Math[Aw(395)](.37*A["rows"])},S=loginColorStats(A,B),G=loginColorStats(A,p);return{visible:S["blue"]>=.08&&S["brightNeutral"]>=.18&&S["dark"]>=.015&&G[Aw(318)]>=.14&&G["dark"]>=.1&&!hasGameplayStatusBars(A),age:S,logo:G,ageRect:B,logoRect:p}}function warmPanelRatio(A,B){const AV=release1_A9,p=Math["max"](0,B["x"]+Math["floor"](.03*B[AV(453)])),S=Math["max"](0,B["y"]+Math["floor"](.05*B["height"])),G=Math[AV(384)](A[AV(437)],B["x"]+B["width"]-Math["floor"](.03*B[AV(453)])),M=Math[AV(384)](A["rows"],B["y"]+B[AV(364)]-Math[AV(433)](.05*B["height"])),h=A["data"],O=A[AV(386)](),C=A["step"][0];let f=0,R=0;for(let u=S;u<M;u+=2)for(let D=p;D<G;D+=2){const W=u*C+D*O,L=h[W],z=h[W+1],b=h[W+2];L>=165&&z>=90&&b>=45&&L>=z+12&&z>=b+8&&(R+=1),f+=1}return f?R/f:0}function detectDialogs(A){const AY=release1_A9,B=A["cols"],S=A[AY(383)];!dialogScratch||dialogScratch["width"]===B&&dialogScratch["height"]===S||releaseDialogScratch(),dialogScratch??={width:B,height:S};let G=null,M=null,O=null;try{const C=dialogScratch["gray"]??=new cv["Mat"],f=dialogScratch["edges"]??=new(cv[AY(380)]),R=dialogScratch["contours"]??=new cv["MatVector"],D=dialogScratch["hierarchy"]??=new(cv[AY(380)]);cv[AY(387)](A,C,cv[AY(455)]),cv[AY(331)](C,f,35,100),cv[AY(356)](f,R,D,cv[AY(432)],cv["CHAIN_APPROX_SIMPLE"]);const W=R["size"](),L=new Set;for(let z=0;z<W;z+=1){const b=R[AY(326)](z);let Q;try{Q=cv[AY(403)](b)}finally{b["delete"]()}const x=Q[AY(453)]/Q["height"],U=Math[AY(384)](180,.08*B)<=Q["width"]&&Q["width"]<=.75*B&&Math["min"](160,.15*S)<=Q["height"]&&Q["height"]<=.9*S&&x>=.9&&x<=1.65,k=Math["max"](Math[AY(384)](180,.08*B),.16*B)<=Q["width"]&&Q[AY(453)]<=.9*B&&Math["min"](160,.12*S)<=Q["height"]&&Q["height"]<=.9*S&&x>=1.05&&x<=1.65;if(!U&&!k||!centered(Q,B,S))continue;const N=Q["x"]+","+Q["y"]+","+Q[AY(453)]+","+Q[AY(364)];if(L["has"](N))continue;if(L["add"](N),!dialogValidator["hasFourSides"](C,Q))continue;const v=dialogValidator[AY(459)](C,Q);let Z=null;if(v){O||(O=v);const V=dialogValidator["textureCoverage"](C,Q);Z=V<=.7?AY(398):V>=.75?AY(353):null}else loosePopupEnabled[AY(271)]&&(Z=dialogValidator[AY(282)](C,Q,!0));if(!G&&U&&AY(398)===Z&&(G=Q),!M&&k&&AY(353)===Z&&(M=Q),G&&M)break}return{small:G,game:M,title:O}}catch(Y){throw releaseDialogScratch(),Y}}let dialogScratch=null;function releaseDialogScratch(){const AI=release1_A9,A=dialogScratch;dialogScratch=null,A&&(A[AI(306)]?.[AI(346)](),A["edges"]?.["delete"](),A[AI(303)]?.["delete"](),A[AI(317)]?.["delete"]())}function detectDisconnectScreen(A){const Aa=release1_A9,B=A["cols"],p=A["rows"],S={x:Math[Aa(395)](.39*B),y:Math["round"](.39*p),width:Math["round"](.22*B),height:Math["round"](.22*p)},G={x:Math[Aa(395)](.34*B),y:Math[Aa(395)](.35*p),width:Math["round"](.32*B),height:Math[Aa(395)](.3*p)};return warmPanelRatio(A,S)>=.88&&warmPanelRatio(A,G)>=.65?G:null}const indicatorTemplates=[];let indicatorScratch=null;function releaseIndicatorScratch(){const A=indicatorScratch;indicatorScratch=null,A?.["gray"]?.["delete"](),A?.["result"]?.["delete"]()}function detectIndicator(A,B){const AJ=release1_A9;if(!indicatorTemplate)return{visible:!1,score:0,rect:null};const p=A["cols"],S=A["rows"];!indicatorScratch||indicatorScratch["width"]===p&&indicatorScratch[AJ(364)]===S||releaseIndicatorScratch(),indicatorScratch??={width:p,height:S};let G=0,M=null;try{const h=indicatorScratch["gray"]??=new(cv[AJ(380)]),O=indicatorScratch["result"]??=new cv["Mat"];if(!indicatorTemplates[AJ(263)])try{for(const C of INDICATOR_SCALES){const l=new cv["Mat"];indicatorTemplates["push"](l),cv[AJ(402)](indicatorTemplate,l,new(cv[AJ(410)])(0,0),C,C,cv["INTER_AREA"])}}catch(f){for(const R of indicatorTemplates["splice"](0))R["delete"]();throw f}cv["cvtColor"](A,h,cv[AJ(455)]);for(const u of indicatorTemplates){if(u["rows"]>h[AJ(383)]||u["cols"]>h["cols"])continue;const D=Math[AJ(384)](h[AJ(383)],u["rows"]+6),W=h["roi"](new cv["Rect"](0,0,h[AJ(437)],D));try{cv[AJ(330)](W,u,O,cv[AJ(339)]);const L=cv["minMaxLoc"](O);if(L["maxVal"]<=G)continue;G=L[AJ(468)],M={x:B+L["maxLoc"]["x"],y:L[AJ(310)]["y"],width:u["cols"],height:u["rows"]}}finally{W[AJ(346)]()}}}catch(z){throw releaseIndicatorScratch(),z}return{visible:G>=.6,score:G,rect:M}}function drawRect(A,B,p){const AP=release1_A9;A&&showBoxes["checked"]&&previewEnabled["checked"]&&(ctx[AP(269)](),ctx[AP(351)]=B,ctx["fillStyle"]=B,ctx["lineWidth"]=Math[AP(337)](2,canvas["width"]/900),ctx[AP(414)]=Math[AP(337)](14,canvas["width"]/80)+"px system-ui",ctx[AP(404)](A["x"],A["y"],A[AP(453)],A["height"]),ctx["fillText"](p,A["x"]+4,Math["max"](18,A["y"]-6)),ctx[AP(426)]())}function getMonitorHealth(A=performance["now"]()){const Ay=release1_A9;if(!running)return{text:detectStatus[Ay(286)],state:""};if(captureTrack?.["muted"])return{text:"游戏画面暂不可用",state:"warn"};const B=Math["max"](2e3,3*detectionIntervalMs),p=A-Math["max"](detectionStartedAt,lastFreshFrameAt);if(p>B)return{text:Ay(435)+(p/1e3)[Ay(372)](1)+" 秒",state:"warn"};if(recognitionFailures)return{text:"识别失败 · 连续 "+recognitionFailures+" 次",state:Ay(413)};if(!Number[Ay(288)](lastDetectionAt))return{text:Ay(428),state:""};const S=sampleTimes["at"](-1)-sampleTimes[0];return{text:"采样正常"+(S>0?" · "+(1e3*(sampleTimes[Ay(263)]-1)/S)["toFixed"](1)+" 次/秒":""),state:"ok"}}async function processFrame(B){const Am=release1_A9;if(!running||processing||video["readyState"]<2||captureTrack?.["muted"])return;const G=video["currentTime"];if(Number[Am(288)](G)&&G===lastMediaTime)return;B-lastFreshFrameAt>Math["max"](2e3,3*detectionIntervalMs)&&(pendingAlarmFrames[Am(325)](),missingSince=null,blackStartedAt=0,sampleTimes["length"]=0),lastMediaTime=G,lastFreshFrameAt=B,processing=!0;let O=null;try{const C=performance["now"](),R=Math["min"](1,ANALYSIS_MAX_WIDTH/video["videoWidth"]),D=Math["max"](1,Math[Am(395)](video["videoWidth"]*R)),W=Math["max"](1,Math["round"](video["videoHeight"]*R));canvas[Am(453)]===D&&canvas[Am(364)]===W||resizeAnalysisCanvas(),ctx["drawImage"](video,0,0,canvas["width"],canvas[Am(364)]),canvas[Am(278)]=(canvas["previewRevision"]??0)+1,O=cv[Am(425)](canvas);const L=performance[Am(332)](),z=detectDialogs(O),Q=disconnectEnabled[Am(271)]?detectDisconnectScreen(O):null,U=disconnectEnabled["checked"]?darkFrameStats(O):{black:!1,darkRatio:0,meanBrightness:255},k=disconnectEnabled[Am(271)]?unresponsiveFrameStats(O):{unresponsive:!1},N=disconnectEnabled["checked"]?detectLoginScreen(O):{visible:!1,ageRect:null,logoRect:null},Z=gmEnabled["checked"]&&gmHatDetector?.[Am(360)](O["data"],O[Am(437)],O["rows"]),V=window["bossMonitor"]?.["scan"](O,video["videoWidth"],B)??[],Y=performance["now"](),I=Boolean(U["black"]||k["unresponsive"]||N["visible"]||Q||z["small"]||z["game"]||z["title"]);window[Am(297)]?.["sample"](I);const J=window["minimapMonitor"]?.["isAutoEnabled"]()?Boolean(!I&&window["minimapMonitor"]["hasFall"]()):window["monitorPlatform"]?.()||!1,P=!I&&window["minimapMonitor"]?.["hasVisitor"]();U[Am(431)]?blackStartedAt||(blackStartedAt=performance["now"]()):blackStartedAt=0;const H=blackStartedAt?performance["now"]()-blackStartedAt:0,X=U["black"]&&H>=BLACKOUT_TIMEOUT_MS;disconnectEnabled["checked"]?k["unresponsive"]?setValue(blackStatus,"疑似窗口无响应灰屏",Am(413)):N["visible"]?setValue(blackStatus,"已进入登录页面",Am(413)):U[Am(431)]?setValue(blackStatus,X?"持续黑屏，判定掉线":(H/1e3)["toFixed"](1)+" / "+(BLACKOUT_TIMEOUT_MS/1e3)["toFixed"](1)+" 秒",X?"alarm":Am(448)):setValue(blackStatus,"正常"):setValue(blackStatus,Am(302)),O[Am(346)](),O=null;let q={visible:!1,score:0,rect:null};if(indicatorEnabled["checked"]&&indicatorTemplate){const E=Math["floor"](.86*video[Am(446)]),A0=video["videoWidth"]-E,A1=Math[Am(384)](INDICATOR_ROI_HEIGHT,video[Am(344)]);iconCanvas[Am(453)]===A0&&iconCanvas[Am(364)]===A1||(iconCanvas["width"]=A0,iconCanvas[Am(364)]=A1),iconCtx["drawImage"](video,E,0,A0,A1,0,0,A0,A1);const A2=cv["imread"](iconCanvas);try{q=detectIndicator(A2,E)}finally{A2["delete"]()}}const j=performance["now"](),F=[];Z&&F["push"](ALARM_TYPES["gm"]);for(const A3 of V)F[Am(265)](A3["name"]);J&&F["push"]("玩家掉落平台"),z["small"]&&F["push"]("倒计时弹框"),z["game"]&&F["push"]("小游戏弹框"),!z["title"]||z["small"]||z["game"]||F["push"](Am(273)),q["visible"]&&F["push"]("右上角图标"),Q&&F["push"](Am(397)),k["unresponsive"]&&F["push"]("窗口无响应灰屏"),N[Am(308)]&&F["push"](Am(393)),X&&F[Am(265)](Am(416)),P&&F["push"](ALARM_TYPES[Am(289)]);const T={kinds:[Z&&"gm",V["length"]>0&&"boss",z[Am(268)]&&!z["small"]&&!z["game"]&&Am(417),J&&Am(447),z["small"]&&"small",z[Am(353)]&&"game",q["visible"]&&Am(365),Q&&"disconnect",k[Am(301)]&&Am(301),N["visible"]&&Am(409),X&&"black",P&&"visitor"][Am(338)](Boolean),bosses:V,small:Boolean(z[Am(398)]),popup:Boolean(z[Am(268)]),game:Boolean(z[Am(353)]),indicator:q["visible"],disconnect:Boolean(Q)||k["unresponsive"]||N[Am(308)]||X,platformFall:J,immediate:X||J,labels:F};setValue(signalStatus,F[Am(263)]?F["join"]("、"):"无",F["length"]?"warn":""),scoreStatus[Am(286)]=indicatorEnabled[Am(271)]?indicatorTemplate?q[Am(267)][Am(372)](3):"模板未就绪":"已关闭",updateAlarmState(T,B),Z&&drawRect(Z,Am(449),Am(295));for(const{rect:A4,name:A5}of V)A4&&drawRect(A4,"#f2cc60",A5);if(drawRect(z["small"],"#f2cc60",Am(388)),drawRect(z[Am(353)],"#ff7b72","小游戏弹框"),!z["title"]||z["small"]||z["game"]||drawRect(z[Am(268)],"#f2cc60","测谎标题"),drawRect(Q,"#ff5d5d",Am(439)),N[Am(308)]&&(drawRect(N["ageRect"],"#58a6ff",Am(272)),drawRect(N["logoRect"],Am(449),Am(445))),q[Am(308)]){const A6=canvas[Am(453)]/video[Am(446)];drawRect({x:q[Am(391)]["x"]*A6,y:q["rect"]["y"]*A6,width:q[Am(391)][Am(453)]*A6,height:q["rect"]["height"]*A6},Am(304),"右上角图标")}for(window["drawPlatformOverlay"]?.(),lastDetectionAt=B,sampleTimes["push"](B);sampleTimes[0]<B-5e3;)sampleTimes["shift"]();recognitionFailures=0,sampleExperience(),window["dropMonitor"]?.["sample"](I),window["buffMonitor"]?.["sample"](I);const K=performance[Am(332)]();window[Am(396)]?.[Am(457)](K-C),window[Am(315)]?.[Am(407)]({frame:L-C,recognition:Y-L,auxiliary:j-Y,present:K-j,total:K-C})}catch(A7){recognitionFailures+=1,pendingAlarmFrames["clear"](),missingSince=null,blackStartedAt=0,1===recognitionFailures&&(addLog(Am(359)+(A7[Am(345)]||A7)),window["siteStats"]?.["event"](Am(378),"recognition_failed"))}finally{O?.["delete"](),processing=!1}}function saveSnapshot(){const AH=release1_A9,{videoWidth:A,videoHeight:B}=video;if(video["readyState"]<2||!A||!B)return;const p=document["createElement"]("canvas");p[AH(453)]=A,p[AH(364)]=B;const S=p["getContext"]("2d");S&&(S["drawImage"](video,0,0),p[AH(420)](G=>{const AX=AH;if(!G)return;const s=document[AX(362)]("a");s["href"]=URL["createObjectURL"](G),s[AX(290)]="captcha-check-"+(new Date)["toISOString"]()[AX(369)](/[:.]/g,"-")+AX(373),s["click"](),setTimeout(()=>URL["revokeObjectURL"](s["href"]),1e3)},"image/png"))}const detectorSettingsKey=release1_A9(419),detectorToggles=[soundEnabled,showBoxes,previewEnabled,indicatorEnabled,gmEnabled,disconnectEnabled,visitorEnabled,loosePopupEnabled],detectionIntervals=[1e3,500,250,125,1e3/12,62.5,50];function restoreDetectorSettings(){const Ae=release1_A9;try{const A=JSON[Ae(382)](localStorage["getItem"](detectorSettingsKey)||"{}");loosePopupEnabled[Ae(271)]="true"===localStorage[Ae(454)]("loosePopupEnabled");for(const B of detectorToggles)Ae(322)==typeof A?.[B["id"]]&&(B["checked"]=A[B["id"]]);detectionIntervals["includes"](A?.["detectionIntervalMs"])&&(detectionIntervalMs=A["detectionIntervalMs"])}catch{}detectionFrequency[Ae(285)]=String(detectionIntervalMs),setValue(blackStatus,disconnectEnabled["checked"]?"正常":"已关闭"),indicatorEnabled["checked"]||setValue(scoreStatus,Ae(302)),updatePreviewVisibility()}function saveDetectorSettings(){const An=release1_A9,A=Object[An(275)](detectorToggles["map"](B=>[B["id"],B["checked"]]));try{localStorage["setItem"](detectorSettingsKey,JSON["stringify"]({...A,detectionIntervalMs:detectionIntervalMs})),localStorage["setItem"]("loosePopupEnabled",String(loosePopupEnabled[An(271)]))}catch{addLog("浏览器无法保存检测设置，当前选择仍然生效")}}function updatePreviewVisibility(){const Aq=release1_A9;canvas["closest"](".grid")[Aq(441)]["toggle"](Aq(294),!previewEnabled[Aq(271)])}restoreDetectorSettings(),loadGmHatDetector();for(const e of detectorToggles)e["addEventListener"]("change",saveDetectorSettings);startButton[release1_A9(293)](release1_A9(358),startCapture),engineRetryButton["addEventListener"](release1_A9(358),initializeEngine),previewEnabled["addEventListener"]("change",()=>{const Aj=release1_A9;updatePreviewVisibility(),addLog(previewEnabled["checked"]?Aj(284):"画面预览已隐藏，后台检测继续运行")}),stopButton[release1_A9(293)]("click",()=>stopCapture()),video["addEventListener"]("resize",()=>{const AF=release1_A9;capturePrepared&&video[AF(446)]&&video["videoHeight"]&&resizeAnalysisCanvas()}),snapshotButton["addEventListener"]("click",saveSnapshot),soundEnabled[release1_A9(293)]("change",()=>{enableAlarmAudio(),soundEnabled["checked"]?(running&&window["prewarmAlertVoices"](),alarmActive&&startAlarmSound()):alarmSounds["stopAll"](!1)}),disconnectEnabled["addEventListener"]("change",()=>{blackStartedAt=0,setValue(blackStatus,disconnectEnabled["checked"]?"正常":"已关闭")}),indicatorEnabled["addEventListener"]("change",()=>{const AT=release1_A9;pendingAlarmFrames["delete"](AT(365)),setValue(scoreStatus,indicatorEnabled[AT(271)]?"—":"已关闭"),addLog(AT(266)+(indicatorEnabled[AT(271)]?"开启":"关闭"))}),detectionFrequency["addEventListener"]("change",()=>{const At=release1_A9,A=Number(detectionFrequency["value"]);detectionIntervals[At(436)](A)&&(detectionIntervalMs=A,detectionScheduler[At(328)](),saveDetectorSettings(),addLog("检测频率设为 "+1e3/A+" 次/秒，实际速度取决于画面和识别耗时"))}),loosePopupEnabled[release1_A9(293)]("change",()=>{const Ac=release1_A9;pendingAlarmFrames["delete"](Ac(398)),pendingAlarmFrames[Ac(346)]("game"),pendingAlarmFrames[Ac(346)]("popup"),addLog("测谎弹框已切换为"+(loosePopupEnabled[Ac(271)]?"宽松":"严格")+"模式")}),window["addEventListener"]("beforeunload",()=>{const AK=release1_A9;stream?.["getTracks"]()["forEach"](A=>A["stop"]()),releaseDialogScratch(),releaseIndicatorScratch(),indicatorTemplate&&indicatorTemplate[AK(346)]();for(const A of indicatorTemplates)A["delete"]();dialogValidator?.[AK(280)](),alarmSounds["dispose"](),clearInterval(speechWarmTimer)}),"file:"===location["protocol"]?(setValue(engineStatus,release1_A9(335),"alarm"),startButton[release1_A9(286)]=release1_A9(440),addLog(release1_A9(367))):(startButton["disabled"]=!1,startButton[release1_A9(286)]="选择游戏窗口",initializeEngine());</script>
+    <script src="./drop-detector.js"></script>
+    <script src="./boss-reminder.js"></script>
+    <script src="./sound-ui.js"></script>
+    <script src="./experience-history.js"></script>
+    <script src="./experience-low-alert.js"></script>
+    <script src="./experience-ui.js"></script>
+    <script src="./experience-preview.js"></script>
+    <script src="./monitor-ui.js"></script>
+    <script src="./fullpage.js"></script>
+    <script src="./platform.js"></script>
+    <script src="./drop-ui.js"></script>
+    <script src="./buff-reminder.js"></script>
+    <script src="./buff-catalog.js"></script>
+    <script src="./buff-ui.js"></script>
+    <script src="./minimap-monitor.js"></script>
+    <script src="./widget.js"></script>
+  <!-- cloudflare beacon removed: offline mirror -->
+</body>
+</html>
